@@ -154,7 +154,7 @@ export default function RoutineManager() {
           <div key={v.id} className="bg-sp-bg rounded border border-sp-border hover:border-accent-main/50 transition-colors group/item overflow-hidden">
             <div className="flex items-center justify-between p-2">
               <div className="flex items-center gap-2 overflow-hidden">
-                <Play size={14} className="text-accent-text shrink-0" />
+                <Play size={14} className="text-accent-main shrink-0" />
                 <span className="text-sm text-sp-text truncate" title={v.relative_path}>{v.custom_title || v.relative_path.split(/[/\\]/).pop()}</span>
               </div>
               <div className="flex items-center gap-3">
@@ -243,7 +243,7 @@ export default function RoutineManager() {
       )}
 
       {/* Today's Targets */}
-      <h3 className="text-lg font-semibold text-sp-text mb-4 flex items-center gap-2"><CalendarClock size={20} className="text-accent-text" /> Today's Routine Targets</h3>
+      <h3 className="text-lg font-semibold text-sp-text mb-4 flex items-center gap-2"><CalendarClock size={20} className="text-accent-main" /> Today's Routine Targets</h3>
       
       {todayTasks.length === 0 ? (
         <div className="bg-sp-surface border border-sp-border rounded-xl p-6 mb-8 text-center text-sp-text-secondary">
@@ -264,7 +264,7 @@ export default function RoutineManager() {
 
           {upcomingTasks.length > 0 && (
             <div>
-              <h4 className="text-sm font-semibold text-accent-text uppercase tracking-wider mb-3">Upcoming Today</h4>
+              <h4 className="text-sm font-semibold text-accent-main uppercase tracking-wider mb-3">Upcoming Today</h4>
               <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
                 {upcomingTasks.map(t => renderTask(t, 'bg-accent-main'))}
               </div>

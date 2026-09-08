@@ -25,7 +25,7 @@ export default function Dashboard() {
       <div className="grid grid-cols-4 gap-4 mb-8">
         {[
           {
-            icon: <BookOpen size={22} className="text-accent-text" />,
+            icon: <BookOpen size={22} className="text-accent-main" />,
             label: 'Total Courses',
             value: stats?.totalCourses ?? 0,
             color: 'accent-main'

@@ -473,7 +473,7 @@ export default function VideoPlayer() {
                 <div className="absolute bottom-full right-0 mb-2 bg-sp-surface border border-sp-border rounded-lg shadow-xl py-1 min-w-[70px]">
                   {[0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map(r => (
                     <button key={r} onClick={() => handleSetPlaybackRate(r)}
-                      className={`w-full px-3 py-1 text-xs text-left hover:bg-sp-surface-2 ${playbackRate === r ? 'text-accent-text' : 'text-sp-text'}`}>{r}x</button>
+                      className={`w-full px-3 py-1 text-xs text-left hover:bg-sp-surface-2 ${playbackRate === r ? 'text-accent-main' : 'text-sp-text'}`}>{r}x</button>
                   ))}
                 </div>
               )}
@@ -504,7 +504,7 @@ export default function VideoPlayer() {
             onMouseDown={handlePopupDragStart}
             onDoubleClick={() => setIsPopupMinimized(false)}
           >
-            <FileText size={16} className="text-accent-text" />
+            <FileText size={16} className="text-accent-main" />
             <span className="text-sm font-medium select-none truncate max-w-[150px]">{activePdf.custom_title || 'PDF Document'}</span>
             <button onClick={(e) => { e.stopPropagation(); setIsPopupMinimized(false); }} className="p-1 ml-2 rounded hover:bg-sp-bg">
               <Maximize size={14} />

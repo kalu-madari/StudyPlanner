@@ -193,7 +193,7 @@ export default function CourseDetail() {
               onClick={() => setCurrentFolderPath(crumb.path)}
               className={`px-2 py-0.5 rounded transition-colors ${
                 idx === breadcrumbs.length - 1
-                  ? 'text-accent-text font-medium'
+                  ? 'text-accent-main font-medium'
                   : 'text-sp-text-secondary hover:text-sp-text hover:bg-sp-surface'
               }`}
             >

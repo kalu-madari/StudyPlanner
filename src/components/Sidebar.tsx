@@ -50,7 +50,7 @@ export default function Sidebar() {
         <span className="text-xs font-semibold text-sp-text-secondary uppercase tracking-wider">My Courses</span>
         <button
           onClick={addCourse}
-          className="p-1 rounded hover:bg-sp-surface-2 text-sp-text-secondary hover:text-accent-text transition-colors"
+          className="p-1 rounded hover:bg-sp-surface-2 text-sp-text-secondary hover:text-accent-main transition-colors"
           title="Add Course"
         >
           <Plus size={16} />
@@ -64,7 +64,7 @@ export default function Sidebar() {
             <p className="text-sp-text-secondary text-sm">No courses yet</p>
             <button
               onClick={addCourse}
-              className="mt-3 text-sm text-accent-text hover:text-accent-hover transition-colors"
+              className="mt-3 text-sm text-accent-main hover:text-accent-hover transition-colors"
             >
               + Add your first course
             </button>
