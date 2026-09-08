@@ -93,7 +93,7 @@ export default function Dashboard() {
                 return (
                   <div key={item.id} className="flex items-center gap-3 p-2 rounded-lg hover:bg-sp-surface-2 transition-colors">
                     <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${
-                      item.is_completed ? 'bg-sp-success/20 text-sp-success' : 'bg-accent-main/20 text-accent-text'
+                      item.is_completed ? 'bg-sp-success/20 text-sp-success' : 'bg-accent-main/20 text-accent-main'
                     }`}>
                       {item.is_completed ? '✓' : <Play size={14} />}
                     </div>
@@ -126,7 +126,7 @@ export default function Dashboard() {
                     onClick={() => selectCourse(course.id)}
                     className="w-full flex items-center gap-3 p-2 rounded-lg hover:bg-sp-surface-2 transition-colors text-left"
                   >
-                    <div className="w-8 h-8 rounded-lg bg-accent-main/20 text-accent-text flex items-center justify-center text-sm font-bold">
+                    <div className="w-8 h-8 rounded-lg bg-accent-main/20 text-accent-main flex items-center justify-center text-sm font-bold">
                       {(course.custom_title || 'U')[0].toUpperCase()}
                     </div>
                     <div className="flex-1 min-w-0">

@@ -303,7 +303,7 @@ export default function CourseDetail() {
                   <div className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${
                     entry.is_completed
                       ? 'bg-sp-success/15 text-sp-success'
-                      : 'bg-accent-main/15 text-accent-text'
+                      : 'bg-accent-main/15 text-accent-main'
                   }`}>
                     {entry.is_completed ? <CheckCircle2 size={20} /> : <Play size={18} />}
                   </div>

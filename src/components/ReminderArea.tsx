@@ -188,7 +188,7 @@ export default function ReminderArea() {
                 key={reminder.id}
                 className="bg-sp-surface rounded-xl border border-sp-border p-4 flex items-center gap-4 group hover:border-accent-main/30 transition-colors"
               >
-                <div className="w-10 h-10 rounded-xl bg-accent-main/15 text-accent-text flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-accent-main/15 text-accent-main flex items-center justify-center shrink-0">
                   <Bell size={18} />
                 </div>
                 <div className="flex-1 min-w-0">

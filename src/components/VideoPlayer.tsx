@@ -432,7 +432,7 @@ export default function VideoPlayer() {
                   <div className="px-3 py-1 text-[10px] text-sp-text-secondary uppercase tracking-wider mt-1">{group}</div>
                   {presets.map(preset => (
                     <button key={preset.id} onClick={() => openPdfInLayout(activePdf, preset.id)}
-                      className={`w-full flex items-center gap-2 px-3 py-1.5 text-sm hover:bg-sp-surface-2 transition-colors text-left ${layoutMode === preset.id ? 'text-accent-text bg-accent-main/10' : 'text-sp-text'}`}>
+                      className={`w-full flex items-center gap-2 px-3 py-1.5 text-sm hover:bg-sp-surface-2 transition-colors text-left ${layoutMode === preset.id ? 'text-accent-main bg-accent-main/10' : 'text-sp-text'}`}>
                       <span className="w-5 text-center text-xs">{preset.icon}</span>
                       <span>{preset.label}</span>
                     </button>

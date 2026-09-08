@@ -32,7 +32,7 @@ export default function Sidebar() {
             onClick={() => setView(view)}
             className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg mb-1 transition-all titlebar-no-drag ${
               currentView === view
-                ? 'bg-accent-main/15 text-accent-text'
+                ? 'bg-accent-main/15 text-accent-main'
                 : 'text-sp-text-secondary hover:bg-sp-surface-2 hover:text-sp-text'
             }`}
           >
