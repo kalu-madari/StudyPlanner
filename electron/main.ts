@@ -1,6 +1,7 @@
 import { app, BrowserWindow, ipcMain, dialog, Notification, shell } from 'electron';
 import path from 'path';
 import fs from 'fs';
+import { execFile } from 'child_process';
 
 let mainWindow: BrowserWindow | null = null;
 
@@ -10,7 +11,20 @@ interface DBData {
   courses: DBCourse[];
   fileEntries: DBFileEntry[];
   reminders: DBReminder[];
-  nextId: { course: number; file: number; reminder: number };
+  routines: DBRoutine[];
+  nextId: { course: number; file: number; reminder: number; routine: number };
+}
+
+interface DBRoutine {
+  id: number;
+  course_id: number;
+  target_path: string; // empty string means entire course
+  start_time: string; // e.g. "10:00"
+  end_time: string;   // e.g. "12:00"
+  watch_percent: number;
+  notes_percent: number;
+  last_assigned_date?: string;
+  assigned_file_ids?: number[];
 }
 
 interface DBCourse {
@@ -60,7 +74,10 @@ class JsonDB {
     try {
       if (fs.existsSync(this.dbPath)) {
         const raw = fs.readFileSync(this.dbPath, 'utf-8');
-        return JSON.parse(raw);
+        const parsed = JSON.parse(raw);
+        if (!parsed.routines) parsed.routines = [];
+        if (!parsed.nextId.routine) parsed.nextId.routine = 1;
+        return parsed;
       }
     } catch (err) {
       console.error('Failed to load DB:', err);
@@ -69,7 +86,8 @@ class JsonDB {
       courses: [],
       fileEntries: [],
       reminders: [],
-      nextId: { course: 1, file: 1, reminder: 1 },
+      routines: [],
+      nextId: { course: 1, file: 1, reminder: 1, routine: 1 },
     };
   }
 
@@ -209,6 +227,7 @@ class JsonDB {
       totalDuration: entries.filter(f => f.file_type === 'video').reduce((s, f) => s + (f.duration_seconds || 0), 0),
       totalWatched: entries.filter(f => f.file_type === 'video').reduce((s, f) => s + (f.watched_seconds || 0), 0),
       completedVideos: entries.filter(f => f.file_type === 'video' && f.is_completed === 1).length,
+      unscannedVideos: entries.filter(f => f.file_type === 'video' && f.duration_seconds === 0).length,
     };
   }
 
@@ -278,6 +297,23 @@ class JsonDB {
   getDueReminders(): DBReminder[] {
     const now = new Date().toISOString();
     return this.data.reminders.filter(r => r.is_active === 1 && r.remind_at <= now);
+  }
+
+  // â”€â”€â”€ Routines â”€â”€â”€
+  getRoutines(): DBRoutine[] {
+    return this.data.routines;
+  }
+
+  addRoutine(routine: Omit<DBRoutine, 'id'>) {
+    const r = { ...routine, id: this.data.nextId.routine++ };
+    this.data.routines.push(r);
+    this.save();
+    return r;
+  }
+
+  deleteRoutine(id: number) {
+    this.data.routines = this.data.routines.filter(r => r.id !== id);
+    this.save();
   }
 }
 
@@ -475,6 +511,79 @@ function setupIPC() {
     return { success: true };
   });
 
+  // Routines
+  ipcMain.handle('routine:add', async (_event, data) => {
+    return { success: true, routine: db.addRoutine(data) };
+  });
+  
+  ipcMain.handle('routine:getAll', async () => db.getRoutines());
+
+  ipcMain.handle('routine:delete', async (_event, id) => {
+    db.deleteRoutine(id);
+    return { success: true };
+  });
+
+  ipcMain.handle('routine:getTodayTasks', async () => {
+    const today = new Date();
+    const isSunday = today.getDay() === 0;
+    const lastDayOfMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+    const isLastDay = today.getDate() === lastDayOfMonth.getDate();
+
+    if (isSunday || isLastDay) return [];
+
+    const routines = db.getRoutines();
+    const tasks = [];
+    const todayStr = new Date().toISOString().split('T')[0];
+    let hasUpdates = false;
+
+    for (const r of routines) {
+      const [sh, sm] = r.start_time.split(':').map(Number);
+      const [eh, em] = r.end_time.split(':').map(Number);
+      let diffMins = (eh * 60 + em) - (sh * 60 + sm);
+      if (diffMins <= 0) diffMins += 24 * 60;
+
+      const watchTimeSec = Math.floor(diffMins * 60 * (r.watch_percent / 100));
+      const entries = db.getFileEntries(r.course_id);
+      
+      let assignedIds: number[] = [];
+
+      if (r.last_assigned_date === todayStr && r.assigned_file_ids) {
+        assignedIds = r.assigned_file_ids;
+      } else {
+        const unwatchedVideos = entries
+          .filter(f => f.file_type === 'video' && f.is_completed === 0)
+          .filter(f => !r.target_path || f.relative_path.startsWith(r.target_path))
+          .sort((a, b) => a.sort_order - b.sort_order);
+
+        let accTime = 0;
+        for (const v of unwatchedVideos) {
+          if (assignedIds.length > 0 && accTime + (v.duration_seconds || 0) > watchTimeSec) {
+            break;
+          }
+          assignedIds.push(v.id);
+          accTime += v.duration_seconds || 0;
+        }
+
+        r.last_assigned_date = todayStr;
+        r.assigned_file_ids = assignedIds;
+        hasUpdates = true;
+      }
+
+      // Fetch the assigned videos that are STILL UNWATCHED. 
+      // This means once they watch them, the list empties out and they don't get new ones until tomorrow.
+      const toWatch = entries
+        .filter(f => assignedIds.includes(f.id) && f.is_completed === 0)
+        .sort((a, b) => a.sort_order - b.sort_order);
+
+      if (toWatch.length > 0) {
+        tasks.push({ routine: r, videos: toWatch, watchTimeSec, course: db.getCourses().find(c => c.id === r.course_id) });
+      }
+    }
+    
+    if (hasUpdates) db.save();
+    return tasks;
+  });
+
   // Window controls
   ipcMain.handle('window:toggleFullscreen', async () => {
     if (mainWindow) {
@@ -492,6 +601,87 @@ function setupIPC() {
 
   ipcMain.handle('file:openExternal', async (_event, filePath: string) => {
     shell.openPath(filePath);
+  });
+
+  // ─── Video Duration Scanning ────────────────────────────────────────────────
+  // Uses ffprobe to get the duration of a video file without playing it.
+  // This allows the course to show accurate total duration and progress
+  // even for videos the user has never opened.
+
+  const scanningCourses = new Set<number>();
+
+  ipcMain.handle('course:scanDurations', async (_event, courseId: number) => {
+    if (scanningCourses.has(courseId)) return { scanned: 0 };
+    scanningCourses.add(courseId);
+
+    try {
+      const entries = db.getFileEntries(courseId);
+      const videosToProbe = entries.filter(f => f.file_type === 'video' && f.duration_seconds === 0);
+      if (videosToProbe.length === 0) return { scanned: 0 };
+
+      let scanned = 0;
+      await Promise.all(videosToProbe.map(entry =>
+        queueFfprobe(entry.file_path)
+          .then(dur => {
+            if (dur > 0) {
+              db.setVideoDuration(entry.id, dur);
+              scanned++;
+            }
+          })
+          .catch(() => { /* skip files that can't be probed */ })
+      ));
+      
+      return { scanned };
+    } finally {
+      scanningCourses.delete(courseId);
+    }
+  });
+}
+
+// ─── Global Probe Queue ──────────────────────────────────────────────────────
+const MAX_CONCURRENT_PROBES = 4;
+let activeProbes = 0;
+const probeQueue: (() => void)[] = [];
+
+function processProbeQueue() {
+  while (activeProbes < MAX_CONCURRENT_PROBES && probeQueue.length > 0) {
+    const task = probeQueue.shift();
+    if (task) {
+      activeProbes++;
+      task();
+    }
+  }
+}
+
+function queueFfprobe(filePath: string): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const task = () => {
+      getVideoDurationFfprobe(filePath)
+        .then(resolve)
+        .catch(reject)
+        .finally(() => {
+          activeProbes--;
+          processProbeQueue();
+        });
+    };
+    probeQueue.push(task);
+    processProbeQueue();
+  });
+}
+
+function getVideoDurationFfprobe(filePath: string): Promise<number> {
+  return new Promise((resolve, reject) => {
+    execFile('ffprobe', [
+      '-v', 'error',
+      '-show_entries', 'format=duration',
+      '-of', 'default=noprint_wrappers=1:nokey=1',
+      filePath,
+    ], { timeout: 10000 }, (err, stdout) => {
+      if (err) return reject(err);
+      const dur = parseFloat(stdout.trim());
+      if (isNaN(dur)) return reject(new Error('Could not parse duration'));
+      resolve(dur);
+    });
   });
 }
 

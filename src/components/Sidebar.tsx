@@ -1,6 +1,6 @@
 import { useAppStore } from '../stores/appStore';
 import { formatDurationHuman, calcProgress } from '../utils/helpers';
-import { LayoutDashboard, BookOpen, Bell, Plus, ChevronRight } from 'lucide-react';
+import { LayoutDashboard, BookOpen, Bell, Plus, ChevronRight, CalendarClock, Settings as SettingsIcon } from 'lucide-react';
 import type { ViewType } from '../types';
 
 export default function Sidebar() {
@@ -8,8 +8,10 @@ export default function Sidebar() {
 
   const navItems: { view: ViewType; icon: React.ReactNode; label: string }[] = [
     { view: 'dashboard', icon: <LayoutDashboard size={20} />, label: 'Dashboard' },
+    { view: 'routines', icon: <CalendarClock size={20} />, label: 'Routines' },
     { view: 'courses', icon: <BookOpen size={20} />, label: 'Courses' },
     { view: 'reminders', icon: <Bell size={20} />, label: 'Reminders' },
+    { view: 'settings', icon: <SettingsIcon size={20} />, label: 'Settings' },
   ];
 
   return (
@@ -30,7 +32,7 @@ export default function Sidebar() {
             onClick={() => setView(view)}
             className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg mb-1 transition-all titlebar-no-drag ${
               currentView === view
-                ? 'bg-sp-primary/15 text-sp-primary'
+                ? 'bg-accent-main/15 text-accent-text'
                 : 'text-sp-text-secondary hover:bg-sp-surface-2 hover:text-sp-text'
             }`}
           >
@@ -48,7 +50,7 @@ export default function Sidebar() {
         <span className="text-xs font-semibold text-sp-text-secondary uppercase tracking-wider">My Courses</span>
         <button
           onClick={addCourse}
-          className="p-1 rounded hover:bg-sp-surface-2 text-sp-text-secondary hover:text-sp-primary transition-colors"
+          className="p-1 rounded hover:bg-sp-surface-2 text-sp-text-secondary hover:text-accent-text transition-colors"
           title="Add Course"
         >
           <Plus size={16} />
@@ -62,7 +64,7 @@ export default function Sidebar() {
             <p className="text-sp-text-secondary text-sm">No courses yet</p>
             <button
               onClick={addCourse}
-              className="mt-3 text-sm text-sp-primary hover:text-sp-primary-hover transition-colors"
+              className="mt-3 text-sm text-accent-text hover:text-accent-hover transition-colors"
             >
               + Add your first course
             </button>

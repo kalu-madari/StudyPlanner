@@ -33,7 +33,7 @@ export default function CoursesArea() {
         </div>
         <button
           onClick={addCourse}
-          className="flex items-center gap-2 px-4 py-2.5 bg-sp-primary hover:bg-sp-primary-hover rounded-lg text-white font-medium transition-colors text-sm"
+          className="flex items-center gap-2 px-4 py-2.5 bg-accent-main hover:bg-accent-main-hover rounded-lg text-white font-medium transition-colors text-sm"
         >
           <Plus size={18} />
           Add Course Folder
@@ -53,7 +53,7 @@ export default function CoursesArea() {
           </p>
           <button
             onClick={addCourse}
-            className="flex items-center gap-2 px-5 py-2.5 bg-sp-primary hover:bg-sp-primary-hover rounded-lg text-white font-medium transition-colors"
+            className="flex items-center gap-2 px-5 py-2.5 bg-accent-main hover:bg-accent-main-hover rounded-lg text-white font-medium transition-colors"
           >
             <Plus size={18} />
             Add Your First Course
@@ -69,7 +69,7 @@ export default function CoursesArea() {
               <div
                 key={course.id}
                 onClick={() => selectCourse(course.id)}
-                className="bg-sp-surface rounded-xl border border-sp-border p-5 cursor-pointer hover:border-sp-primary/50 transition-all group"
+                className="bg-sp-surface rounded-xl border border-sp-border p-5 cursor-pointer hover:border-accent-main/50 transition-all group"
               >
                 {/* Title */}
                 <div className="flex items-start justify-between mb-4">

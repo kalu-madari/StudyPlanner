@@ -34,12 +34,19 @@ export default function EditableTitle({ value, onSave, className = '', inputClas
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    e.stopPropagation();
     if (e.key === 'Enter') {
       handleSave();
     } else if (e.key === 'Escape') {
       setEditValue(value);
       setIsEditing(false);
     }
+  };
+
+  const startEditing = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    e.preventDefault();
+    setIsEditing(true);
   };
 
   if (isEditing) {
@@ -51,16 +58,19 @@ export default function EditableTitle({ value, onSave, className = '', inputClas
         onChange={(e) => setEditValue(e.target.value)}
         onBlur={handleSave}
         onKeyDown={handleKeyDown}
-        className={`editable-title ${inputClassName}`}
+        onClick={(e) => e.stopPropagation()}
+        onDoubleClick={(e) => e.stopPropagation()}
+        className={`bg-sp-bg border border-accent-main rounded px-2 py-0.5 text-sp-text outline-none w-full ${inputClassName}`}
+        style={{ font: 'inherit' }}
       />
     );
   }
 
   return (
     <span
-      onDoubleClick={() => setIsEditing(true)}
-      className={`cursor-text hover:bg-sp-surface-2 px-1.5 py-0.5 rounded transition-colors ${className}`}
-      title="Double-click to edit"
+      onDoubleClick={startEditing}
+      className={`cursor-text inline-block ${className}`}
+      title="Double-click to rename"
     >
       {value}
     </span>

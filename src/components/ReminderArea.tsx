@@ -67,7 +67,7 @@ export default function ReminderArea() {
           </button>
           <button
             onClick={() => setShowAddForm(true)}
-            className="flex items-center gap-2 px-4 py-2.5 bg-sp-primary hover:bg-sp-primary-hover rounded-lg text-white font-medium transition-colors text-sm"
+            className="flex items-center gap-2 px-4 py-2.5 bg-accent-main hover:bg-accent-main-hover rounded-lg text-white font-medium transition-colors text-sm"
           >
             <Plus size={18} />
             Add Reminder
@@ -96,7 +96,7 @@ export default function ReminderArea() {
                 value={formData.title}
                 onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                 placeholder="e.g., Study React Hooks Chapter"
-                className="w-full px-4 py-2.5 bg-sp-bg border border-sp-border rounded-lg text-sp-text placeholder:text-sp-text-secondary/50 focus:border-sp-primary focus:outline-none transition-colors"
+                className="w-full px-4 py-2.5 bg-sp-bg border border-sp-border rounded-lg text-sp-text placeholder:text-sp-text-secondary/50 focus:border-accent-main focus:outline-none transition-colors"
                 required
               />
             </div>
@@ -108,7 +108,7 @@ export default function ReminderArea() {
                 onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                 placeholder="Optional notes..."
                 rows={2}
-                className="w-full px-4 py-2.5 bg-sp-bg border border-sp-border rounded-lg text-sp-text placeholder:text-sp-text-secondary/50 focus:border-sp-primary focus:outline-none transition-colors resize-none"
+                className="w-full px-4 py-2.5 bg-sp-bg border border-sp-border rounded-lg text-sp-text placeholder:text-sp-text-secondary/50 focus:border-accent-main focus:outline-none transition-colors resize-none"
               />
             </div>
 
@@ -119,7 +119,7 @@ export default function ReminderArea() {
                   type="datetime-local"
                   value={formData.remindAt}
                   onChange={(e) => setFormData({ ...formData, remindAt: e.target.value })}
-                  className="w-full px-4 py-2.5 bg-sp-bg border border-sp-border rounded-lg text-sp-text focus:border-sp-primary focus:outline-none transition-colors [color-scheme:dark]"
+                  className="w-full px-4 py-2.5 bg-sp-bg border border-sp-border rounded-lg text-sp-text focus:border-accent-main focus:outline-none transition-colors [color-scheme:dark]"
                   required
                 />
               </div>
@@ -132,7 +132,7 @@ export default function ReminderArea() {
                       type="checkbox"
                       checked={formData.isRecurring}
                       onChange={(e) => setFormData({ ...formData, isRecurring: e.target.checked })}
-                      className="w-4 h-4 rounded border-sp-border accent-sp-primary"
+                      className="w-4 h-4 rounded border-sp-border accent-accent-main"
                     />
                     <span className="text-sm text-sp-text">Recurring</span>
                   </label>
@@ -140,7 +140,7 @@ export default function ReminderArea() {
                     <select
                       value={formData.recurrenceInterval}
                       onChange={(e) => setFormData({ ...formData, recurrenceInterval: e.target.value })}
-                      className="px-3 py-2 bg-sp-bg border border-sp-border rounded-lg text-sp-text text-sm focus:border-sp-primary focus:outline-none"
+                      className="px-3 py-2 bg-sp-bg border border-sp-border rounded-lg text-sp-text text-sm focus:border-accent-main focus:outline-none"
                     >
                       <option value="hourly">Hourly</option>
                       <option value="daily">Daily</option>
@@ -161,7 +161,7 @@ export default function ReminderArea() {
               </button>
               <button
                 type="submit"
-                className="px-5 py-2 bg-sp-primary hover:bg-sp-primary-hover rounded-lg text-white text-sm font-medium transition-colors"
+                className="px-5 py-2 bg-accent-main hover:bg-accent-main-hover rounded-lg text-white text-sm font-medium transition-colors"
               >
                 Create Reminder
               </button>
@@ -186,9 +186,9 @@ export default function ReminderArea() {
             {upcomingReminders.map((reminder) => (
               <div
                 key={reminder.id}
-                className="bg-sp-surface rounded-xl border border-sp-border p-4 flex items-center gap-4 group hover:border-sp-primary/30 transition-colors"
+                className="bg-sp-surface rounded-xl border border-sp-border p-4 flex items-center gap-4 group hover:border-accent-main/30 transition-colors"
               >
-                <div className="w-10 h-10 rounded-xl bg-sp-primary/15 text-sp-primary flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-accent-main/15 text-accent-text flex items-center justify-center shrink-0">
                   <Bell size={18} />
                 </div>
                 <div className="flex-1 min-w-0">

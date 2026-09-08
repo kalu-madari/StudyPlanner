@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   updateCourseTitle: (courseId: number, title: string) => ipcRenderer.invoke('course:updateTitle', courseId, title),
   updateFileTitle: (fileId: number, title: string) => ipcRenderer.invoke('file:updateTitle', fileId, title),
   getCourseStats: (courseId: number) => ipcRenderer.invoke('course:getStats', courseId),
+  scanDurations: (courseId: number) => ipcRenderer.invoke('course:scanDurations', courseId),
 
   // Video
   updateVideoProgress: (fileId: number, watchedSeconds: number, durationSeconds: number) =>
@@ -32,6 +33,12 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getAllReminders: () => ipcRenderer.invoke('reminder:getAll'),
   deleteReminder: (id: number) => ipcRenderer.invoke('reminder:delete', id),
   updateReminder: (id: number, data: any) => ipcRenderer.invoke('reminder:update', id, data),
+
+  // Routines
+  addRoutine: (data: any) => ipcRenderer.invoke('routine:add', data),
+  getAllRoutines: () => ipcRenderer.invoke('routine:getAll'),
+  deleteRoutine: (id: number) => ipcRenderer.invoke('routine:delete', id),
+  getTodayTasks: () => ipcRenderer.invoke('routine:getTodayTasks'),
 
   // Notifications
   showNotification: (title: string, body: string) => ipcRenderer.invoke('notification:show', title, body),

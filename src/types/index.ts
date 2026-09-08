@@ -10,6 +10,7 @@ export interface ElectronAPI {
   updateCourseTitle: (courseId: number, title: string) => Promise<{ success: boolean }>;
   updateFileTitle: (fileId: number, title: string) => Promise<{ success: boolean }>;
   getCourseStats: (courseId: number) => Promise<CourseStats>;
+  scanDurations: (courseId: number) => Promise<{ scanned: number }>;
   updateVideoProgress: (fileId: number, watchedSeconds: number, durationSeconds: number) => Promise<{ success: boolean; isCompleted: boolean }>;
   setVideoDuration: (fileId: number, durationSeconds: number) => Promise<{ success: boolean }>;
   getVideoUrl: (filePath: string) => Promise<string>;
@@ -21,6 +22,10 @@ export interface ElectronAPI {
   getAllReminders: () => Promise<Reminder[]>;
   deleteReminder: (id: number) => Promise<{ success: boolean }>;
   updateReminder: (id: number, data: Partial<ReminderInput>) => Promise<{ success: boolean }>;
+  addRoutine: (data: Omit<Routine, 'id'>) => Promise<{ success: boolean; routine: Routine }>;
+  getAllRoutines: () => Promise<Routine[]>;
+  deleteRoutine: (id: number) => Promise<{ success: boolean }>;
+  getTodayTasks: () => Promise<RoutineTask[]>;
   showNotification: (title: string, body: string) => Promise<{ success: boolean }>;
   toggleFullscreen: () => Promise<boolean>;
   isFullscreen: () => Promise<boolean>;
@@ -65,6 +70,7 @@ export interface CourseStats {
   totalDuration: number;
   totalWatched: number;
   completedVideos: number;
+  unscannedVideos: number;
 }
 
 export interface DashboardStats {
@@ -97,9 +103,26 @@ export interface ReminderInput {
   courseId?: number;
 }
 
+export interface Routine {
+  id: number;
+  course_id: number;
+  target_path: string;
+  start_time: string;
+  end_time: string;
+  watch_percent: number;
+  notes_percent: number;
+}
+
+export interface RoutineTask {
+  routine: Routine;
+  course: Course;
+  videos: FileEntry[];
+  watchTimeSec: number;
+}
+
 // ─── UI Types ────────────────────────────────────────────────────────────────
 
-export type ViewType = 'dashboard' | 'courses' | 'reminders' | 'course-detail' | 'video-player';
+export type ViewType = 'dashboard' | 'courses' | 'reminders' | 'routines' | 'course-detail' | 'video-player' | 'settings';
 
 export interface TreeNode {
   id: number;
@@ -117,4 +140,13 @@ export interface VideoPlayerState {
   fileEntry: FileEntry;
   courseId: number;
   siblingPdfs: FileEntry[];
+}
+
+export type ThemeType = 'light' | 'dark' | 'system';
+export type AccentColor = 'neutral' | 'blue' | 'violet' | 'rose' | 'emerald' | 'amber' | 'white';
+
+export interface AppSettings {
+  theme: ThemeType;
+  accent: AccentColor;
+  textAccent: AccentColor;
 }

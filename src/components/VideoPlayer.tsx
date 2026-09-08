@@ -1,14 +1,39 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { useAppStore } from '../stores/appStore';
 import { formatDuration, calcProgress, getDisplayName } from '../utils/helpers';
+import PdfViewer from './PdfViewer';
 import type { FileEntry } from '../types';
 import {
   ArrowLeft, Play, Pause, Volume2, VolumeX, Maximize,
-  Minimize, SkipBack, SkipForward, FileText, X, ChevronDown
+  Minimize, SkipBack, SkipForward, FileText, ChevronDown,
+  Layout, Columns, Rows, Square, SlidersHorizontal, X
 } from 'lucide-react';
 
+/*
+  Layout modes for Video + PDF split:
+  - 'none'         → video only, no PDF
+  - 'popup'        → PDF in floating popup overlay
+  - 'custom'       → custom slider
+*/
+type LayoutMode =
+  | 'none' | 'popup'
+  | 'custom';
+
+interface LayoutPreset {
+  id: LayoutMode;
+  label: string;
+  icon: string;
+  group: string;
+}
+
+const LAYOUT_PRESETS: LayoutPreset[] = [
+  { id: 'popup', label: 'Pop-up', icon: '🔲', group: 'Overlay' },
+  { id: 'custom', label: 'Custom Slider', icon: '⇔', group: 'Custom' },
+];
+
+
 export default function VideoPlayer() {
-  const { videoPlayer, closeVideo, loadCourseStats, loadCourseFiles, selectedCourseId } = useAppStore();
+  const { videoPlayer, closeVideo } = useAppStore();
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const progressRef = useRef<HTMLDivElement>(null);
@@ -23,12 +48,30 @@ export default function VideoPlayer() {
   const [showControls, setShowControls] = useState(true);
   const [videoUrl, setVideoUrl] = useState('');
   const [isCompleted, setIsCompleted] = useState(false);
-  const [showPdfPopup, setShowPdfPopup] = useState(false);
-  const [selectedPdf, setSelectedPdf] = useState<FileEntry | null>(null);
-  const [showPdfSelector, setShowPdfSelector] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [playbackRate, setPlaybackRate] = useState(1);
   const [showSpeedMenu, setShowSpeedMenu] = useState(false);
+  const [showCompletionModal, setShowCompletionModal] = useState(false);
+  const [reminderTitle, setReminderTitle] = useState('');
+  const [selectedReminders, setSelectedReminders] = useState<Set<'tomorrow' | 'sunday' | 'month_end'>>(new Set());
+
+  // PDF state
+  const [layoutMode, setLayoutMode] = useState<LayoutMode>('none');
+  const [showLayoutMenu, setShowLayoutMenu] = useState(false);
+  const [showPdfSelector, setShowPdfSelector] = useState(false);
+  const [activePdf, setActivePdf] = useState<FileEntry | null>(null);
+  const [customSplit, setCustomSplit] = useState(50); // percentage for video
+  const [customDirection, setCustomDirection] = useState<'horizontal' | 'vertical'>('horizontal');
+  
+  // Popup window states
+  const [popupPos, setPopupPos] = useState({ x: window.innerWidth - 420, y: 80 });
+  const [popupSize, setPopupSize] = useState({ w: 400, h: Math.min(600, window.innerHeight - 160) });
+  const [isPopupMinimized, setIsPopupMinimized] = useState(false);
+  const isPopupDragging = useRef(false);
+  const popupDragOffset = useRef({ x: 0, y: 0 });
+
+  // Custom Divider Drag State
+  const isDividerDragging = useRef(false);
 
   const fileEntry = videoPlayer?.fileEntry;
   const siblingPdfs = videoPlayer?.siblingPdfs || [];
@@ -42,7 +85,7 @@ export default function VideoPlayer() {
 
       // Auto-select PDF if only one
       if (siblingPdfs.length === 1) {
-        setSelectedPdf(siblingPdfs[0]);
+        setActivePdf(siblingPdfs[0]);
       }
     }
 
@@ -52,18 +95,62 @@ export default function VideoPlayer() {
     };
   }, [fileEntry]);
 
-  // Save progress periodically (every 5 seconds)
+  // Global drag listeners for Popup and Custom Divider
   useEffect(() => {
-    saveIntervalRef.current = setInterval(() => {
-      saveProgress();
-    }, 5000);
-
-    return () => {
-      if (saveIntervalRef.current) clearInterval(saveIntervalRef.current);
+    const handleMouseMove = (e: MouseEvent) => {
+      if (isPopupDragging.current) {
+        setPopupPos({
+          x: e.clientX - popupDragOffset.current.x,
+          y: e.clientY - popupDragOffset.current.y
+        });
+      } else if (isDividerDragging.current) {
+        const isHz = customDirection === 'horizontal';
+        const total = isHz ? window.innerWidth : window.innerHeight;
+        const current = isHz ? e.clientX : e.clientY;
+        let percentage = (current / total) * 100;
+        percentage = Math.max(10, Math.min(90, percentage));
+        
+        // Wait, if it's left-to-right (horizontal), videoFirst is true by default, so video is on the left.
+        // Wait, 'custom' mode render logic: if videoFirst, video is first.
+        // The logic for split is: customSplit is the percentage of the first element.
+        setCustomSplit(percentage);
+      }
     };
+
+    const handleMouseUp = () => {
+      isPopupDragging.current = false;
+      isDividerDragging.current = false;
+      document.body.style.cursor = '';
+    };
+
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', handleMouseUp);
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, [customDirection]);
+
+  const handlePopupDragStart = (e: React.MouseEvent) => {
+    isPopupDragging.current = true;
+    popupDragOffset.current = {
+      x: e.clientX - popupPos.x,
+      y: e.clientY - popupPos.y
+    };
+  };
+
+  const handleDividerDragStart = (e: React.MouseEvent) => {
+    e.preventDefault();
+    isDividerDragging.current = true;
+    document.body.style.cursor = customDirection === 'horizontal' ? 'col-resize' : 'row-resize';
+  };
+
+  // Save progress every 5s
+  useEffect(() => {
+    saveIntervalRef.current = setInterval(() => { saveProgress(); }, 5000);
+    return () => { if (saveIntervalRef.current) clearInterval(saveIntervalRef.current); };
   }, []);
 
-  // Check fullscreen state
   useEffect(() => {
     const checkFs = async () => {
       const fs = await window.electronAPI.isFullscreen();
@@ -74,66 +161,41 @@ export default function VideoPlayer() {
 
   const saveProgress = useCallback(async () => {
     if (!fileEntry || !videoRef.current) return;
-
     const video = videoRef.current;
     if (video.currentTime > 0 && video.duration > 0) {
-      const result = await window.electronAPI.updateVideoProgress(
-        fileEntry.id,
-        video.currentTime,
-        video.duration
-      );
+      const result = await window.electronAPI.updateVideoProgress(fileEntry.id, video.currentTime, video.duration);
       if (result.isCompleted && !isCompleted) {
         setIsCompleted(true);
-        window.electronAPI.showNotification(
-          '✅ Video Completed!',
-          `You finished watching "${getDisplayName(fileEntry)}"`
-        );
+        window.electronAPI.showNotification('✅ Video Completed!', `You finished watching "${getDisplayName(fileEntry)}"`);
       }
     }
   }, [fileEntry, isCompleted]);
 
-  // Video event handlers
   const handleLoadedMetadata = () => {
     if (!videoRef.current || !fileEntry) return;
     const video = videoRef.current;
-
     setDuration(video.duration);
-
-    // Save duration to DB
     window.electronAPI.setVideoDuration(fileEntry.id, video.duration);
-
-    // Resume from last position
     if (fileEntry.watched_seconds > 0 && fileEntry.watched_seconds < video.duration * 0.98) {
       video.currentTime = fileEntry.watched_seconds;
     }
   };
 
-  const handleTimeUpdate = () => {
-    if (!videoRef.current) return;
-    setCurrentTime(videoRef.current.currentTime);
-  };
+  const handleTimeUpdate = () => { if (videoRef.current) setCurrentTime(videoRef.current.currentTime); };
 
   const handleEnded = async () => {
     setIsPlaying(false);
     if (fileEntry) {
       await window.electronAPI.updateVideoProgress(fileEntry.id, duration, duration);
       setIsCompleted(true);
-      window.electronAPI.showNotification(
-        '✅ Video Completed!',
-        `You finished watching "${getDisplayName(fileEntry)}"`
-      );
+      window.electronAPI.showNotification('✅ Video Completed!', `You finished watching "${getDisplayName(fileEntry)}"`);
     }
   };
 
   const togglePlay = () => {
     if (!videoRef.current) return;
-    if (videoRef.current.paused) {
-      videoRef.current.play();
-      setIsPlaying(true);
-    } else {
-      videoRef.current.pause();
-      setIsPlaying(false);
-    }
+    if (videoRef.current.paused) { videoRef.current.play(); setIsPlaying(true); }
+    else { videoRef.current.pause(); setIsPlaying(false); }
   };
 
   const toggleMute = () => {
@@ -144,11 +206,7 @@ export default function VideoPlayer() {
 
   const handleVolumeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const vol = parseFloat(e.target.value);
-    if (videoRef.current) {
-      videoRef.current.volume = vol;
-      setVolume(vol);
-      setIsMuted(vol === 0);
-    }
+    if (videoRef.current) { videoRef.current.volume = vol; setVolume(vol); setIsMuted(vol === 0); }
   };
 
   const handleProgressClick = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -171,87 +229,143 @@ export default function VideoPlayer() {
   const handleMouseMove = () => {
     setShowControls(true);
     if (controlsTimeoutRef.current) clearTimeout(controlsTimeoutRef.current);
-    controlsTimeoutRef.current = setTimeout(() => {
-      if (isPlaying) setShowControls(false);
-    }, 3000);
+    controlsTimeoutRef.current = setTimeout(() => { if (isPlaying) setShowControls(false); }, 3000);
   };
 
   const handleBack = async () => {
     await saveProgress();
-    closeVideo();
+    
+    // Check if we just completed it or are very close
+    const prog = calcProgress(videoRef.current?.currentTime || 0, videoRef.current?.duration || duration || 1);
+    if (prog >= 98) {
+      if (videoRef.current && !videoRef.current.paused) videoRef.current.pause();
+      if (fileEntry) setReminderTitle(`Review: ${getDisplayName(fileEntry)}`);
+      setShowCompletionModal(true);
+    } else {
+      closeVideo();
+    }
   };
 
+  const handleSetPlaybackRate = (rate: number) => {
+    if (videoRef.current) { videoRef.current.playbackRate = rate; setPlaybackRate(rate); }
+    setShowSpeedMenu(false);
+  };
+
+  const openPdfInLayout = (pdf: FileEntry, mode: LayoutMode) => {
+    setActivePdf(pdf);
+    setLayoutMode(mode);
+    setShowPdfSelector(false);
+    setShowLayoutMenu(false);
+  };
+
+  const handlePdfButtonClick = () => {
+    if (siblingPdfs.length === 0) return;
+    if (siblingPdfs.length === 1) {
+      // Single PDF — show layout picker directly
+      setActivePdf(siblingPdfs[0]);
+      setShowLayoutMenu(!showLayoutMenu);
+      setShowPdfSelector(false);
+    } else {
+      // Multiple PDFs — show selector first
+      setShowPdfSelector(!showPdfSelector);
+      setShowLayoutMenu(false);
+    }
+  };
+
+  const handleSelectPdfThenLayout = (pdf: FileEntry) => {
+    setActivePdf(pdf);
+    setShowPdfSelector(false);
+    setShowLayoutMenu(true);
+  };
+
+  // Keyboard
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
+    // Don't intercept if PDF viewer has focus
+    if ((e.target as HTMLElement)?.closest('.pdf-viewer-container')) return;
+
     switch (e.key) {
-      case ' ':
-      case 'k':
-        e.preventDefault();
-        togglePlay();
-        break;
-      case 'ArrowLeft':
-        skip(-10);
-        break;
-      case 'ArrowRight':
-        skip(10);
-        break;
+      case ' ': case 'k': e.preventDefault(); togglePlay(); break;
+      case 'ArrowLeft': skip(-10); break;
+      case 'ArrowRight': skip(10); break;
       case 'ArrowUp':
-        if (videoRef.current) {
-          const newVol = Math.min(1, volume + 0.1);
-          videoRef.current.volume = newVol;
-          setVolume(newVol);
-        }
+        if (videoRef.current) { const nv = Math.min(1, volume + 0.1); videoRef.current.volume = nv; setVolume(nv); }
         break;
       case 'ArrowDown':
-        if (videoRef.current) {
-          const newVol = Math.max(0, volume - 0.1);
-          videoRef.current.volume = newVol;
-          setVolume(newVol);
-        }
+        if (videoRef.current) { const nv = Math.max(0, volume - 0.1); videoRef.current.volume = nv; setVolume(nv); }
         break;
-      case 'm':
-        toggleMute();
-        break;
-      case 'f':
-        handleToggleFullscreen();
-        break;
+      case 'm': toggleMute(); break;
+      case 'f': handleToggleFullscreen(); break;
       case 'Escape':
-        handleBack();
+        if (layoutMode !== 'none') { setLayoutMode('none'); }
+        else { handleBack(); }
         break;
     }
-  }, [isPlaying, volume, isMuted]);
+  }, [isPlaying, volume, isMuted, layoutMode]);
 
   useEffect(() => {
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [handleKeyDown]);
 
-  const handleSetPlaybackRate = (rate: number) => {
-    if (videoRef.current) {
-      videoRef.current.playbackRate = rate;
-      setPlaybackRate(rate);
-    }
-    setShowSpeedMenu(false);
-  };
-
-  const handleOpenPdf = (pdf: FileEntry) => {
-    window.electronAPI.openExternal(pdf.file_path);
-    setShowPdfSelector(false);
-  };
-
   if (!fileEntry) return null;
 
   const progress = calcProgress(currentTime, duration);
   const showPdfButton = siblingPdfs.length > 0;
 
-  return (
+  // Compute layout styles
+  const getLayoutStyles = () => {
+    const isPdfVisible = layoutMode !== 'none' && activePdf;
+    if (!isPdfVisible) return { container: 'flex-col', video: 'w-full h-full', pdf: 'hidden', dir: 'col' as const };
+
+    if (layoutMode === 'popup') {
+      return { container: 'flex-col', video: 'w-full h-full', pdf: 'popup', dir: 'col' as const };
+    }
+
+    if (layoutMode === 'custom') {
+      const isHz = customDirection === 'horizontal';
+      return {
+        container: isHz ? 'flex-row' : 'flex-col',
+        video: isHz ? `h-full` : `w-full`,
+        videoSize: customSplit,
+        pdf: isHz ? `h-full` : `w-full`,
+        pdfSize: 100 - customSplit,
+        dir: isHz ? 'row' as const : 'col' as const,
+      };
+    }
+
+    return {
+      container: 'flex-col',
+      video: 'w-full h-full',
+      pdf: 'hidden',
+      videoSize: 100,
+      pdfSize: 0,
+      videoFirst: true,
+      dir: 'col' as const,
+    };
+  };
+
+  const layout = getLayoutStyles();
+  const isPdfVisible = layoutMode !== 'none' && activePdf;
+
+  // Group presets by group
+  const groupedPresets: Record<string, LayoutPreset[]> = {};
+  for (const p of LAYOUT_PRESETS) {
+    if (!groupedPresets[p.group]) groupedPresets[p.group] = [];
+    groupedPresets[p.group].push(p);
+  }
+
+  const renderVideoSection = () => (
     <div
-      className="h-full w-full bg-black relative select-none"
+      className="relative bg-black flex items-center justify-center overflow-hidden"
       onMouseMove={handleMouseMove}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) togglePlay();
-      }}
+      style={
+        isPdfVisible && layoutMode !== 'popup'
+          ? layout.dir === 'row'
+            ? { width: `${(layout as any).videoFirst !== false ? (layout as any).videoSize : (100 - ((layout as any).pdfSize || 50))}%`, height: '100%' }
+            : { height: `${(layout as any).videoFirst !== false ? (layout as any).videoSize : (100 - ((layout as any).pdfSize || 50))}%`, width: '100%' }
+          : { width: '100%', height: '100%' }
+      }
     >
-      {/* Video */}
       <video
         ref={videoRef}
         src={videoUrl}
@@ -265,189 +379,338 @@ export default function VideoPlayer() {
         autoPlay
       />
 
-      {/* Top Bar - Back & PDF button */}
-      <div
-        className={`absolute top-0 left-0 right-0 flex items-center justify-between p-4 bg-gradient-to-b from-black/70 to-transparent transition-opacity duration-300 ${
-          showControls ? 'opacity-100' : 'opacity-0 pointer-events-none'
-        }`}
-      >
-        <button
-          onClick={handleBack}
-          className="flex items-center gap-2 px-3 py-2 rounded-lg bg-black/40 hover:bg-black/60 text-white transition-colors"
-        >
-          <ArrowLeft size={20} />
-          <span className="text-sm font-medium">Back</span>
+      {/* Top Bar */}
+      <div className={`absolute top-0 left-0 right-0 flex items-center justify-between p-3 bg-gradient-to-b from-black/70 to-transparent transition-opacity duration-300 ${showControls ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}>
+        <button onClick={handleBack} className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-black/40 hover:bg-black/60 text-white transition-colors text-sm">
+          <ArrowLeft size={18} />
+          Back
         </button>
 
-        <div className="flex items-center gap-3">
-          {/* Video title */}
-          <span className="text-white text-sm font-medium max-w-md truncate">
-            {getDisplayName(fileEntry)}
-          </span>
-
-          {isCompleted && (
-            <span className="text-xs bg-sp-success/20 text-sp-success px-2 py-1 rounded-full">
-              ✓ Completed
-            </span>
-          )}
-        </div>
+        <span className="text-white text-sm font-medium max-w-xs truncate mx-4">
+          {getDisplayName(fileEntry)}
+          {isCompleted && <span className="ml-2 text-xs bg-sp-success/20 text-sp-success px-2 py-0.5 rounded-full">✓ Done</span>}
+        </span>
 
         {/* PDF Button */}
-        <div className="relative">
+        <div className="relative flex items-center gap-2">
+          {isPdfVisible && (
+            <button onClick={() => setLayoutMode('none')} className="flex items-center gap-1 px-2 py-1.5 rounded-lg bg-red-500/30 hover:bg-red-500/50 text-white transition-colors text-sm">
+              <X size={14} />
+              Close PDF
+            </button>
+          )}
           {showPdfButton && (
-            <>
-              {siblingPdfs.length === 1 ? (
-                <button
-                  onClick={() => handleOpenPdf(siblingPdfs[0])}
-                  className="flex items-center gap-2 px-3 py-2 rounded-lg bg-black/40 hover:bg-black/60 text-white transition-colors"
-                >
-                  <FileText size={18} />
-                  <span className="text-sm">Open PDF</span>
-                </button>
-              ) : (
-                <button
-                  onClick={() => setShowPdfSelector(!showPdfSelector)}
-                  className="flex items-center gap-2 px-3 py-2 rounded-lg bg-black/40 hover:bg-black/60 text-white transition-colors"
-                >
-                  <FileText size={18} />
-                  <span className="text-sm">PDFs ({siblingPdfs.length})</span>
-                  <ChevronDown size={14} />
-                </button>
-              )}
+            <button onClick={handlePdfButtonClick} className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-black/40 hover:bg-black/60 text-white transition-colors text-sm">
+              <FileText size={16} />
+              {isPdfVisible ? 'Layout' : 'PDF'}
+              {siblingPdfs.length > 1 && !isPdfVisible && <span className="ml-1 text-xs opacity-70">({siblingPdfs.length})</span>}
+            </button>
+          )}
 
-              {/* PDF Selector Dropdown */}
-              {showPdfSelector && siblingPdfs.length > 1 && (
-                <div className="absolute right-0 top-full mt-2 bg-sp-surface border border-sp-border rounded-lg shadow-2xl py-1 min-w-[250px] z-50">
-                  <div className="px-3 py-2 border-b border-sp-border text-xs text-sp-text-secondary font-medium">
-                    Select PDF to open
-                  </div>
-                  {siblingPdfs.map((pdf) => (
-                    <button
-                      key={pdf.id}
-                      onClick={() => handleOpenPdf(pdf)}
-                      className="w-full flex items-center gap-2 px-3 py-2 text-sm text-sp-text hover:bg-sp-surface-2 transition-colors text-left"
-                    >
-                      <FileText size={14} className="text-red-400 shrink-0" />
-                      <span className="truncate">{getDisplayName(pdf)}</span>
+          {/* PDF Selector Dropdown */}
+          {showPdfSelector && (
+            <div className="absolute right-0 top-full mt-2 bg-sp-surface border border-sp-border rounded-lg shadow-2xl py-1 min-w-[250px] z-50">
+              <div className="px-3 py-2 border-b border-sp-border text-xs text-sp-text-secondary font-medium">Select PDF</div>
+              {siblingPdfs.map((pdf) => (
+                <button key={pdf.id} onClick={() => handleSelectPdfThenLayout(pdf)}
+                  className="w-full flex items-center gap-2 px-3 py-2 text-sm text-sp-text hover:bg-sp-surface-2 transition-colors text-left">
+                  <FileText size={14} className="text-red-400 shrink-0" />
+                  <span className="truncate">{getDisplayName(pdf)}</span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Layout Menu */}
+          {showLayoutMenu && activePdf && (
+            <div className="absolute right-0 top-full mt-2 bg-sp-surface border border-sp-border rounded-lg shadow-2xl py-2 min-w-[220px] z-50 max-h-[400px] overflow-y-auto">
+              <div className="px-3 py-1 text-xs text-sp-text-secondary font-medium border-b border-sp-border mb-1">
+                Layout: {getDisplayName(activePdf)}
+              </div>
+              {Object.entries(groupedPresets).map(([group, presets]) => (
+                <div key={group}>
+                  <div className="px-3 py-1 text-[10px] text-sp-text-secondary uppercase tracking-wider mt-1">{group}</div>
+                  {presets.map(preset => (
+                    <button key={preset.id} onClick={() => openPdfInLayout(activePdf, preset.id)}
+                      className={`w-full flex items-center gap-2 px-3 py-1.5 text-sm hover:bg-sp-surface-2 transition-colors text-left ${layoutMode === preset.id ? 'text-accent-text bg-accent-main/10' : 'text-sp-text'}`}>
+                      <span className="w-5 text-center text-xs">{preset.icon}</span>
+                      <span>{preset.label}</span>
                     </button>
                   ))}
                 </div>
-              )}
-            </>
+              ))}
+            </div>
           )}
         </div>
       </div>
 
       {/* Bottom Controls */}
-      <div
-        className={`absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 to-transparent p-4 transition-opacity duration-300 ${
-          showControls ? 'opacity-100' : 'opacity-0 pointer-events-none'
-        }`}
-      >
+      <div className={`absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 to-transparent p-3 transition-opacity duration-300 ${showControls ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}>
         {/* Progress Bar */}
-        <div
-          ref={progressRef}
-          onClick={handleProgressClick}
-          className="w-full h-1.5 bg-white/20 rounded-full cursor-pointer mb-4 group hover:h-2.5 transition-all"
-        >
-          <div
-            className="h-full bg-sp-primary rounded-full relative progress-fill"
-            style={{ width: `${progress}%` }}
-          >
-            <div className="absolute right-0 top-1/2 -translate-y-1/2 w-3.5 h-3.5 bg-white rounded-full opacity-0 group-hover:opacity-100 transition-opacity shadow-lg" />
+        <div ref={progressRef} onClick={handleProgressClick}
+          className="w-full h-1.5 bg-white/20 rounded-full cursor-pointer mb-3 group hover:h-2.5 transition-all">
+          <div className="h-full bg-accent-main rounded-full relative progress-fill" style={{ width: `${progress}%` }}>
+            <div className="absolute right-0 top-1/2 -translate-y-1/2 w-3 h-3 bg-white rounded-full opacity-0 group-hover:opacity-100 transition-opacity shadow-lg" />
           </div>
         </div>
 
         {/* Controls Row */}
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            {/* Skip Back */}
-            <button
-              onClick={() => skip(-10)}
-              className="p-2 rounded-full hover:bg-white/10 text-white transition-colors"
-              title="Back 10s"
-            >
-              <SkipBack size={20} />
+          <div className="flex items-center gap-2">
+            <button onClick={() => skip(-10)} className="p-1.5 rounded-full hover:bg-white/10 text-white transition-colors"><SkipBack size={18} /></button>
+            <button onClick={togglePlay} className="p-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors">
+              {isPlaying ? <Pause size={20} /> : <Play size={20} />}
             </button>
-
-            {/* Play/Pause */}
-            <button
-              onClick={togglePlay}
-              className="p-3 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors"
-            >
-              {isPlaying ? <Pause size={22} /> : <Play size={22} />}
-            </button>
-
-            {/* Skip Forward */}
-            <button
-              onClick={() => skip(10)}
-              className="p-2 rounded-full hover:bg-white/10 text-white transition-colors"
-              title="Forward 10s"
-            >
-              <SkipForward size={20} />
-            </button>
-
-            {/* Time */}
-            <span className="text-white text-sm ml-2">
-              {formatDuration(currentTime)} / {formatDuration(duration)}
-            </span>
+            <button onClick={() => skip(10)} className="p-1.5 rounded-full hover:bg-white/10 text-white transition-colors"><SkipForward size={18} /></button>
+            <span className="text-white text-xs ml-2">{formatDuration(currentTime)} / {formatDuration(duration)}</span>
           </div>
 
-          <div className="flex items-center gap-3">
-            {/* Playback Speed */}
+          <div className="flex items-center gap-2">
+            {/* Speed */}
             <div className="relative">
-              <button
-                onClick={() => setShowSpeedMenu(!showSpeedMenu)}
-                className="px-2 py-1 rounded text-white text-sm hover:bg-white/10 transition-colors"
-              >
-                {playbackRate}x
-              </button>
+              <button onClick={() => setShowSpeedMenu(!showSpeedMenu)} className="px-2 py-1 rounded text-white text-xs hover:bg-white/10">{playbackRate}x</button>
               {showSpeedMenu && (
-                <div className="absolute bottom-full right-0 mb-2 bg-sp-surface border border-sp-border rounded-lg shadow-xl py-1 min-w-[80px]">
-                  {[0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map(rate => (
-                    <button
-                      key={rate}
-                      onClick={() => handleSetPlaybackRate(rate)}
-                      className={`w-full px-3 py-1.5 text-sm text-left hover:bg-sp-surface-2 transition-colors ${
-                        playbackRate === rate ? 'text-sp-primary' : 'text-sp-text'
-                      }`}
-                    >
-                      {rate}x
-                    </button>
+                <div className="absolute bottom-full right-0 mb-2 bg-sp-surface border border-sp-border rounded-lg shadow-xl py-1 min-w-[70px]">
+                  {[0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map(r => (
+                    <button key={r} onClick={() => handleSetPlaybackRate(r)}
+                      className={`w-full px-3 py-1 text-xs text-left hover:bg-sp-surface-2 ${playbackRate === r ? 'text-accent-text' : 'text-sp-text'}`}>{r}x</button>
                   ))}
                 </div>
               )}
             </div>
-
             {/* Volume */}
-            <div className="flex items-center gap-2 group/vol">
-              <button
-                onClick={toggleMute}
-                className="p-2 rounded-full hover:bg-white/10 text-white transition-colors"
-              >
-                {isMuted || volume === 0 ? <VolumeX size={20} /> : <Volume2 size={20} />}
-              </button>
-              <input
-                type="range"
-                min="0"
-                max="1"
-                step="0.05"
-                value={isMuted ? 0 : volume}
-                onChange={handleVolumeChange}
-                className="w-0 group-hover/vol:w-20 transition-all duration-200 accent-sp-primary"
-              />
+            <div className="flex items-center gap-1 group/vol">
+              <button onClick={toggleMute} className="p-1.5 rounded-full hover:bg-white/10 text-white">{isMuted || volume === 0 ? <VolumeX size={18} /> : <Volume2 size={18} />}</button>
+              <input type="range" min="0" max="1" step="0.05" value={isMuted ? 0 : volume} onChange={handleVolumeChange}
+                className="w-0 group-hover/vol:w-16 transition-all duration-200 accent-accent-main" />
             </div>
-
             {/* Fullscreen */}
-            <button
-              onClick={handleToggleFullscreen}
-              className="p-2 rounded-full hover:bg-white/10 text-white transition-colors"
+            <button onClick={handleToggleFullscreen} className="p-1.5 rounded-full hover:bg-white/10 text-white">{isFullscreen ? <Minimize size={18} /> : <Maximize size={18} />}</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+
+  const renderPdfSection = () => {
+    if (!activePdf || layoutMode === 'none') return null;
+
+    if (layoutMode === 'popup') {
+      if (isPopupMinimized) {
+        return (
+          <div 
+            className="absolute z-50 flex items-center gap-2 bg-sp-surface border border-sp-border shadow-xl rounded-lg px-4 py-2 cursor-pointer hover:bg-sp-surface-2 transition-colors"
+            style={{ left: popupPos.x, top: popupPos.y }}
+            onMouseDown={handlePopupDragStart}
+            onDoubleClick={() => setIsPopupMinimized(false)}
+          >
+            <FileText size={16} className="text-accent-text" />
+            <span className="text-sm font-medium select-none truncate max-w-[150px]">{activePdf.custom_title || 'PDF Document'}</span>
+            <button onClick={(e) => { e.stopPropagation(); setIsPopupMinimized(false); }} className="p-1 ml-2 rounded hover:bg-sp-bg">
+              <Maximize size={14} />
+            </button>
+            <button onClick={(e) => { e.stopPropagation(); setLayoutMode('none'); }} className="p-1 rounded hover:bg-sp-bg text-sp-danger">
+              <X size={14} />
+            </button>
+          </div>
+        );
+      }
+
+      return (
+        <div 
+          className="absolute z-40 rounded-xl overflow-hidden shadow-2xl border border-sp-border bg-sp-bg pdf-viewer-container"
+          style={{ 
+            left: popupPos.x, 
+            top: popupPos.y, 
+            width: popupSize.w, 
+            height: popupSize.h,
+            resize: 'both', 
+            minWidth: 300, 
+            minHeight: 200,
+            maxWidth: '90vw',
+            maxHeight: '90vh'
+          }}
+          onMouseUp={(e) => {
+            // Update size after resize via CSS resize handle
+            const el = e.currentTarget;
+            setPopupSize({ w: el.offsetWidth, h: el.offsetHeight });
+          }}
+        >
+          <PdfViewer 
+            pdfEntry={activePdf} 
+            onClose={() => setLayoutMode('none')} 
+            onMinimize={() => setIsPopupMinimized(true)}
+            onDragStart={handlePopupDragStart}
+          />
+        </div>
+      );
+    }
+
+    const styles: React.CSSProperties = {};
+    if (layout.dir === 'row') {
+      styles.width = `${(layout as any).pdfSize || 50}%`;
+      styles.height = '100%';
+    } else {
+      styles.height = `${(layout as any).pdfSize || 50}%`;
+      styles.width = '100%';
+    }
+
+    return (
+      <div className="pdf-viewer-container border-sp-border" style={{
+        ...styles,
+        borderLeft: layout.dir === 'row' ? '1px solid #2e2e44' : undefined,
+        borderTop: layout.dir === 'col' ? '1px solid #2e2e44' : undefined,
+      }}>
+        <PdfViewer pdfEntry={activePdf} onClose={() => setLayoutMode('none')} />
+      </div>
+    );
+  };
+
+  const renderDivider = () => {
+    if (layoutMode !== 'custom' || !activePdf) return null;
+    const isHz = customDirection === 'horizontal';
+    
+    return (
+      <div 
+        className={`bg-sp-border hover:bg-accent-main transition-colors flex items-center justify-center relative z-40 ${isHz ? 'w-2 h-full cursor-col-resize' : 'h-2 w-full cursor-row-resize'}`}
+        onMouseDown={handleDividerDragStart}
+      >
+        <div className={`absolute bg-sp-surface border border-sp-border rounded-full flex items-center justify-center p-1 shadow-lg ${isHz ? 'flex-col -ml-4' : 'flex-row -mt-4'}`}>
+          <button 
+            onMouseDown={(e) => { e.stopPropagation(); setCustomDirection(d => d === 'horizontal' ? 'vertical' : 'horizontal'); }}
+            className="p-1 rounded-full hover:bg-sp-surface-2 text-sp-text-secondary cursor-pointer"
+            title="Switch Split Direction"
+          >
+            {isHz ? <Rows size={14} /> : <Columns size={14} />}
+          </button>
+        </div>
+      </div>
+    );
+  };
+
+  const toggleReminder = (type: 'tomorrow' | 'sunday' | 'month_end') => {
+    const newSet = new Set(selectedReminders);
+    if (newSet.has(type)) newSet.delete(type);
+    else newSet.add(type);
+    setSelectedReminders(newSet);
+  };
+
+  const handleSaveReminders = async () => {
+    for (const type of Array.from(selectedReminders)) {
+      let remindAt = new Date();
+      if (type === 'tomorrow') {
+        remindAt.setDate(remindAt.getDate() + 1);
+        remindAt.setHours(6, 0, 0, 0); // 6 AM tomorrow
+      } else if (type === 'sunday') {
+        remindAt.setDate(remindAt.getDate() + (7 - remindAt.getDay()));
+        remindAt.setHours(6, 0, 0, 0); // 6 AM next Sunday
+      } else if (type === 'month_end') {
+        remindAt = new Date(remindAt.getFullYear(), remindAt.getMonth() + 1, 0, 6, 0, 0, 0); // 6 AM on last day of month
+      }
+
+      await window.electronAPI.addReminder({
+        title: reminderTitle || `Review: ${getDisplayName(fileEntry!)}`,
+        description: 'Automated review reminder from completed video.',
+        remindAt: remindAt.toISOString(),
+        courseId: videoPlayer!.courseId
+      });
+    }
+
+    closeVideo();
+  };
+
+  const renderCompletionModal = () => {
+    if (!showCompletionModal) return null;
+    return (
+      <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm">
+        <div className="bg-sp-surface border border-sp-border rounded-2xl p-8 max-w-md w-full shadow-2xl animate-fade-in text-center">
+          <div className="w-16 h-16 bg-sp-success/20 rounded-full flex items-center justify-center mx-auto mb-4">
+            <span className="text-3xl text-sp-success">âœ“</span>
+          </div>
+          <h2 className="text-xl font-bold text-sp-text mb-2">Video Completed!</h2>
+          <p className="text-sp-text-secondary mb-4 text-sm">
+            You've finished watching this video. Select any automatic reminders you'd like to set for your notes.
+          </p>
+          
+          <div className="text-left mb-6">
+            <label className="block text-sm text-sp-text-secondary mb-1">Reminder Name</label>
+            <input 
+              type="text" 
+              value={reminderTitle}
+              onChange={(e) => setReminderTitle(e.target.value)}
+              className="w-full bg-sp-bg border border-sp-border rounded-lg px-3 py-2 text-sp-text outline-none focus:border-accent-main"
+            />
+          </div>
+          
+          <div className="space-y-3 mb-6 text-left">
+            <button 
+              onClick={() => toggleReminder('tomorrow')} 
+              className={`w-full flex items-center justify-between p-3 rounded-lg border transition-all ${selectedReminders.has('tomorrow') ? 'border-accent-main bg-accent-main/10' : 'border-sp-border bg-sp-bg hover:border-accent-main/50'}`}
             >
-              {isFullscreen ? <Minimize size={20} /> : <Maximize size={20} />}
+              <span className="text-sp-text text-sm font-medium">Anytime Tomorrow</span>
+              <span className="text-xs text-sp-text-secondary">Remind me tomorrow</span>
+            </button>
+            <button 
+              onClick={() => toggleReminder('sunday')} 
+              className={`w-full flex items-center justify-between p-3 rounded-lg border transition-all ${selectedReminders.has('sunday') ? 'border-accent-main bg-accent-main/10' : 'border-sp-border bg-sp-bg hover:border-accent-main/50'}`}
+            >
+              <span className="text-sp-text text-sm font-medium">Next Sunday</span>
+              <span className="text-xs text-sp-text-secondary">Weekly review day</span>
+            </button>
+            <button 
+              onClick={() => toggleReminder('month_end')} 
+              className={`w-full flex items-center justify-between p-3 rounded-lg border transition-all ${selectedReminders.has('month_end') ? 'border-accent-main bg-accent-main/10' : 'border-sp-border bg-sp-bg hover:border-accent-main/50'}`}
+            >
+              <span className="text-sp-text text-sm font-medium">Last Day of Month</span>
+              <span className="text-xs text-sp-text-secondary">Monthly recap</span>
+            </button>
+          </div>
+
+          <div className="flex gap-3">
+            <button 
+              onClick={closeVideo}
+              className="flex-1 py-2.5 rounded-lg font-medium text-sp-text-secondary hover:bg-sp-surface-2 transition-colors"
+            >
+              Skip
+            </button>
+            <button 
+              onClick={handleSaveReminders}
+              disabled={selectedReminders.size === 0}
+              className="flex-1 py-2.5 rounded-lg bg-accent-main text-white font-medium hover:bg-accent-main-hover disabled:opacity-50 transition-colors"
+            >
+              Save Selected
             </button>
           </div>
         </div>
       </div>
+    );
+  };
+
+  const videoFirst = (layout as any).videoFirst !== false;
+
+  return (
+    <div className="h-full w-full bg-black relative select-none overflow-hidden flex"
+      style={{ flexDirection: layout.dir === 'row' ? 'row' : 'column' }}
+    >
+      {renderCompletionModal()}
+      {layoutMode === 'popup' || layoutMode === 'none' ? (
+        <>
+          {renderVideoSection()}
+          {renderPdfSection()}
+        </>
+      ) : videoFirst ? (
+        <>
+          {renderVideoSection()}
+          {renderDivider()}
+          {renderPdfSection()}
+        </>
+      ) : (
+        <>
+          {renderPdfSection()}
+          {renderDivider()}
+          {renderVideoSection()}
+        </>
+      )}
     </div>
   );
 }

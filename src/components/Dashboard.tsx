@@ -25,10 +25,10 @@ export default function Dashboard() {
       <div className="grid grid-cols-4 gap-4 mb-8">
         {[
           {
-            icon: <BookOpen size={22} className="text-sp-primary" />,
+            icon: <BookOpen size={22} className="text-accent-text" />,
             label: 'Total Courses',
             value: stats?.totalCourses ?? 0,
-            color: 'sp-primary'
+            color: 'accent-main'
           },
           {
             icon: <Video size={22} className="text-blue-400" />,
@@ -70,7 +70,7 @@ export default function Dashboard() {
         </div>
         <div className="h-3 bg-sp-bg rounded-full overflow-hidden">
           <div
-            className="h-full rounded-full progress-fill bg-gradient-to-r from-sp-primary to-sp-accent"
+            className="h-full rounded-full progress-fill bg-gradient-to-r from-accent-main to-accent-hover"
             style={{ width: `${overallProgress}%` }}
           />
         </div>
@@ -93,7 +93,7 @@ export default function Dashboard() {
                 return (
                   <div key={item.id} className="flex items-center gap-3 p-2 rounded-lg hover:bg-sp-surface-2 transition-colors">
                     <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${
-                      item.is_completed ? 'bg-sp-success/20 text-sp-success' : 'bg-sp-primary/20 text-sp-primary'
+                      item.is_completed ? 'bg-sp-success/20 text-sp-success' : 'bg-accent-main/20 text-accent-text'
                     }`}>
                       {item.is_completed ? '✓' : <Play size={14} />}
                     </div>
@@ -126,7 +126,7 @@ export default function Dashboard() {
                     onClick={() => selectCourse(course.id)}
                     className="w-full flex items-center gap-3 p-2 rounded-lg hover:bg-sp-surface-2 transition-colors text-left"
                   >
-                    <div className="w-8 h-8 rounded-lg bg-sp-primary/20 text-sp-primary flex items-center justify-center text-sm font-bold">
+                    <div className="w-8 h-8 rounded-lg bg-accent-main/20 text-accent-text flex items-center justify-center text-sm font-bold">
                       {(course.custom_title || 'U')[0].toUpperCase()}
                     </div>
                     <div className="flex-1 min-w-0">

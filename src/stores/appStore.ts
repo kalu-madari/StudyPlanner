@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { Course, FileEntry, ViewType, VideoPlayerState, Reminder, CourseStats, DashboardStats } from '../types';
+import type { Course, FileEntry, ViewType, VideoPlayerState, Reminder, CourseStats, DashboardStats, AccentColor } from '../types';
 
 interface AppState {
   // Navigation
@@ -35,10 +35,21 @@ interface AppState {
   addReminder: (reminder: any) => Promise<void>;
   deleteReminder: (id: number) => Promise<void>;
 
+  // Routines
+  routines: any[];
+  todayTasks: any[];
+  loadRoutines: () => Promise<void>;
+  addRoutine: (routine: any) => Promise<void>;
+  deleteRoutine: (id: number) => Promise<void>;
+
   // Dashboard
   dashboardStats: DashboardStats | null;
   recentActivity: (FileEntry & { course_title: string })[];
   loadDashboard: () => Promise<void>;
+
+  // Settings
+  settings: { theme: 'light' | 'dark' | 'system', accent: AccentColor, textAccent: AccentColor };
+  updateSettings: (newSettings: Partial<{ theme: 'light' | 'dark' | 'system', accent: AccentColor, textAccent: AccentColor }>) => void;
 
   // Previous view stack for back navigation
   viewHistory: ViewType[];
@@ -76,6 +87,18 @@ export const useAppStore = create<AppState>((set, get) => ({
       set((state) => ({
         courseStats: { ...state.courseStats, [course.id]: stats }
       }));
+
+      // Background: scan durations for any unscanned videos
+      if (stats.unscannedVideos > 0) {
+        window.electronAPI.scanDurations(course.id).then(async (result) => {
+          if (result.scanned > 0) {
+            const newStats = await window.electronAPI.getCourseStats(course.id);
+            set((state) => ({
+              courseStats: { ...state.courseStats, [course.id]: newStats }
+            }));
+          }
+        });
+      }
     }
   },
 
@@ -125,6 +148,24 @@ export const useAppStore = create<AppState>((set, get) => ({
     set((state) => ({
       courseFiles: { ...state.courseFiles, [courseId]: files }
     }));
+
+    // Background: scan durations for videos that haven't been probed yet
+    const hasUnscanned = files.some(f => f.file_type === 'video' && f.duration_seconds === 0);
+    if (hasUnscanned) {
+      window.electronAPI.scanDurations(courseId).then(async (result) => {
+        if (result.scanned > 0) {
+          // Refresh files and stats with the newly discovered durations
+          const updatedFiles = await window.electronAPI.getCourseStructure(courseId);
+          set((state) => ({
+            courseFiles: { ...state.courseFiles, [courseId]: updatedFiles }
+          }));
+          const stats = await window.electronAPI.getCourseStats(courseId);
+          set((state) => ({
+            courseStats: { ...state.courseStats, [courseId]: stats }
+          }));
+        }
+      });
+    }
   },
 
   // Video player
@@ -147,17 +188,23 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
 
     const { selectedCourseId } = get();
-    set((state) => ({
+    
+    set({
       videoPlayer: null,
-      currentView: state.selectedCourseId ? 'course-detail' : 'courses',
       sidebarVisible: true,
-    }));
+    });
+    
+    get().goBack();
 
     // Refresh stats after video
     if (selectedCourseId) {
       get().loadCourseStats(selectedCourseId);
       get().loadCourseFiles(selectedCourseId);
     }
+    
+    // Always refresh global stats
+    get().loadDashboard();
+    get().loadRoutines();
   },
 
   // Reminders
@@ -180,6 +227,28 @@ export const useAppStore = create<AppState>((set, get) => ({
     }));
   },
 
+  // Routines
+  routines: [],
+  todayTasks: [],
+
+  loadRoutines: async () => {
+    const [routines, todayTasks] = await Promise.all([
+      window.electronAPI.getAllRoutines(),
+      window.electronAPI.getTodayTasks()
+    ]);
+    set({ routines, todayTasks });
+  },
+
+  addRoutine: async (routine) => {
+    await window.electronAPI.addRoutine(routine);
+    await get().loadRoutines();
+  },
+
+  deleteRoutine: async (id) => {
+    await window.electronAPI.deleteRoutine(id);
+    await get().loadRoutines();
+  },
+
   // Dashboard
   dashboardStats: null,
   recentActivity: [],
@@ -190,6 +259,19 @@ export const useAppStore = create<AppState>((set, get) => ({
       window.electronAPI.getRecentActivity()
     ]);
     set({ dashboardStats: stats, recentActivity: recent });
+  },
+
+  // Settings
+  settings: { theme: 'dark', accent: 'blue', textAccent: 'blue' },
+  updateSettings: (newSettings) => {
+    set((state) => {
+      const next = { ...state.settings, ...newSettings };
+      // In a real app we'd save this to JSON config via Electron IPC, but for now we persist in localStorage
+      try {
+        localStorage.setItem('sp-settings', JSON.stringify(next));
+      } catch (e) {}
+      return { settings: next };
+    });
   },
 
   // History
