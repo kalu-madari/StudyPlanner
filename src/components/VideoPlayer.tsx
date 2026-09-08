@@ -676,7 +676,7 @@ export default function VideoPlayer() {
             <button 
               onClick={handleSaveReminders}
               disabled={selectedReminders.size === 0}
-              className="flex-1 py-2.5 rounded-lg bg-accent-main text-white font-medium hover:bg-accent-main-hover disabled:opacity-50 transition-colors"
+              className="flex-1 py-2.5 rounded-lg bg-accent-main text-accent-foreground font-medium hover:bg-accent-main-hover disabled:opacity-50 transition-colors"
             >
               Save Selected
             </button>

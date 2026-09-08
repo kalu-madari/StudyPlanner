@@ -161,7 +161,7 @@ export default function RoutineManager() {
                 <span className="text-xs text-sp-text-secondary shrink-0">{formatDuration(v.duration_seconds || 0)}</span>
                 <button 
                   onClick={() => openVideo(v, task.course.id)}
-                  className="opacity-0 group-hover/item:opacity-100 p-1.5 bg-accent-main rounded text-white hover:bg-accent-main-hover transition-all"
+                  className="opacity-0 group-hover/item:opacity-100 p-1.5 bg-accent-main rounded text-accent-foreground hover:bg-accent-main-hover transition-all"
                 >
                   <Play size={14} />
                 </button>
@@ -190,7 +190,7 @@ export default function RoutineManager() {
         </div>
         <button
           onClick={() => setShowAdd(!showAdd)}
-          className="flex items-center gap-2 px-4 py-2 bg-accent-main hover:bg-accent-main-hover rounded-lg text-white font-medium transition-colors"
+          className="flex items-center gap-2 px-4 py-2 bg-accent-main hover:bg-accent-main-hover rounded-lg text-accent-foreground font-medium transition-colors"
         >
           <Plus size={18} />
           New Routine
@@ -237,7 +237,7 @@ export default function RoutineManager() {
 
           <div className="flex justify-end gap-3">
             <button onClick={() => setShowAdd(false)} className="px-4 py-2 rounded-lg text-sp-text-secondary hover:bg-sp-surface-2 transition-colors">Cancel</button>
-            <button onClick={handleAdd} disabled={selectedCourse === ''} className="px-4 py-2 bg-accent-main hover:bg-accent-main-hover rounded-lg text-white font-medium disabled:opacity-50 transition-colors">Save Routine</button>
+            <button onClick={handleAdd} disabled={selectedCourse === ''} className="px-4 py-2 bg-accent-main hover:bg-accent-main-hover rounded-lg text-accent-foreground font-medium disabled:opacity-50 transition-colors">Save Routine</button>
           </div>
         </div>
       )}

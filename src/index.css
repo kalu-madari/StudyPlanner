@@ -81,7 +81,7 @@ video::-webkit-media-controls {
   --color-accent-main: #2563eb;
   --color-accent-text: #2563eb;
   --color-accent-hover: #1d4ed8;
-  --color-accent-foreground: #ffffff;
+  --color-accent-foreground: #2563eb;
 }
 
 :root.dark {
@@ -94,19 +94,21 @@ video::-webkit-media-controls {
 }
 
 /* Background Accents */
-:root.theme-neutral { --color-accent-main: #525252; --color-accent-hover: #404040; --color-accent-foreground: #ffffff; }
-:root.theme-blue { --color-accent-main: #2563eb; --color-accent-hover: #1d4ed8; --color-accent-foreground: #ffffff; }
-:root.theme-violet { --color-accent-main: #7c3aed; --color-accent-hover: #6d28d9; --color-accent-foreground: #ffffff; }
-:root.theme-rose { --color-accent-main: #e11d48; --color-accent-hover: #be123c; --color-accent-foreground: #ffffff; }
-:root.theme-emerald { --color-accent-main: #059669; --color-accent-hover: #047857; --color-accent-foreground: #ffffff; }
-:root.theme-amber { --color-accent-main: #d97706; --color-accent-hover: #b45309; --color-accent-foreground: #ffffff; }
-:root.theme-white { --color-accent-main: #ffffff; --color-accent-hover: #f3f4f6; --color-accent-foreground: #000000; }
+:root.theme-neutral { --color-accent-main: #525252; --color-accent-hover: #404040; }
+:root.theme-blue { --color-accent-main: #2563eb; --color-accent-hover: #1d4ed8; }
+:root.theme-violet { --color-accent-main: #7c3aed; --color-accent-hover: #6d28d9; }
+:root.theme-rose { --color-accent-main: #e11d48; --color-accent-hover: #be123c; }
+:root.theme-emerald { --color-accent-main: #059669; --color-accent-hover: #047857; }
+:root.theme-amber { --color-accent-main: #d97706; --color-accent-hover: #b45309; }
+:root.theme-white { --color-accent-main: #ffffff; --color-accent-hover: #f3f4f6; }
+:root.theme-black { --color-accent-main: #000000; --color-accent-hover: #171717; }
 
-/* Text Accents */
-:root.text-theme-neutral { --color-accent-text: #525252; }
-:root.text-theme-blue { --color-accent-text: #3b82f6; }
-:root.text-theme-violet { --color-accent-text: #8b5cf6; }
-:root.text-theme-rose { --color-accent-text: #f43f5e; }
-:root.text-theme-emerald { --color-accent-text: #10b981; }
-:root.text-theme-amber { --color-accent-text: #f59e0b; }
-:root.text-theme-white { --color-accent-text: #ffffff; }
+/* Text Accents & Button Foreground */
+:root.text-theme-neutral { --color-accent-text: #525252; --color-accent-foreground: #525252; }
+:root.text-theme-blue { --color-accent-text: #3b82f6; --color-accent-foreground: #3b82f6; }
+:root.text-theme-violet { --color-accent-text: #8b5cf6; --color-accent-foreground: #8b5cf6; }
+:root.text-theme-rose { --color-accent-text: #f43f5e; --color-accent-foreground: #f43f5e; }
+:root.text-theme-emerald { --color-accent-text: #10b981; --color-accent-foreground: #10b981; }
+:root.text-theme-amber { --color-accent-text: #f59e0b; --color-accent-foreground: #f59e0b; }
+:root.text-theme-white { --color-accent-text: #ffffff; --color-accent-foreground: #ffffff; }
+:root.text-theme-black { --color-accent-text: #000000; --color-accent-foreground: #000000; }

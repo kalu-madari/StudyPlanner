@@ -39,19 +39,14 @@ export default function App() {
     }
 
     // Accent
-    const accents = ['neutral', 'blue', 'violet', 'rose', 'emerald', 'amber', 'white'];
+    const accents = ['neutral', 'blue', 'violet', 'rose', 'emerald', 'amber', 'white', 'black'];
     accents.forEach(acc => {
       root.classList.remove(`theme-${acc}`);
       root.classList.remove(`text-theme-${acc}`);
     });
     
-    if (settings.accent !== 'blue') {
-      root.classList.add(`theme-${settings.accent}`);
-    }
-    
-    if (settings.textAccent !== 'blue') {
-      root.classList.add(`text-theme-${settings.textAccent}`);
-    }
+    root.classList.add(`theme-${settings.accent}`);
+    root.classList.add(`text-theme-${settings.textAccent}`);
   }, [settings.theme, settings.accent, settings.textAccent]);
 
   const renderView = () => {

@@ -33,7 +33,7 @@ export default function CoursesArea() {
         </div>
         <button
           onClick={addCourse}
-          className="flex items-center gap-2 px-4 py-2.5 bg-accent-main hover:bg-accent-main-hover rounded-lg text-white font-medium transition-colors text-sm"
+          className="flex items-center gap-2 px-4 py-2.5 bg-accent-main hover:bg-accent-main-hover rounded-lg text-accent-foreground font-medium transition-colors text-sm"
         >
           <Plus size={18} />
           Add Course Folder
@@ -53,7 +53,7 @@ export default function CoursesArea() {
           </p>
           <button
             onClick={addCourse}
-            className="flex items-center gap-2 px-5 py-2.5 bg-accent-main hover:bg-accent-main-hover rounded-lg text-white font-medium transition-colors"
+            className="flex items-center gap-2 px-5 py-2.5 bg-accent-main hover:bg-accent-main-hover rounded-lg text-accent-foreground font-medium transition-colors"
           >
             <Plus size={18} />
             Add Your First Course

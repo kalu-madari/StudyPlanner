@@ -67,7 +67,7 @@ export default function ReminderArea() {
           </button>
           <button
             onClick={() => setShowAddForm(true)}
-            className="flex items-center gap-2 px-4 py-2.5 bg-accent-main hover:bg-accent-main-hover rounded-lg text-white font-medium transition-colors text-sm"
+            className="flex items-center gap-2 px-4 py-2.5 bg-accent-main hover:bg-accent-main-hover rounded-lg text-accent-foreground font-medium transition-colors text-sm"
           >
             <Plus size={18} />
             Add Reminder
@@ -161,7 +161,7 @@ export default function ReminderArea() {
               </button>
               <button
                 type="submit"
-                className="px-5 py-2 bg-accent-main hover:bg-accent-main-hover rounded-lg text-white text-sm font-medium transition-colors"
+                className="px-5 py-2 bg-accent-main hover:bg-accent-main-hover rounded-lg text-accent-foreground text-sm font-medium transition-colors"
               >
                 Create Reminder
               </button>

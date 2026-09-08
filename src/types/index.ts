@@ -143,7 +143,7 @@ export interface VideoPlayerState {
 }
 
 export type ThemeType = 'light' | 'dark' | 'system';
-export type AccentColor = 'neutral' | 'blue' | 'violet' | 'rose' | 'emerald' | 'amber' | 'white';
+export type AccentColor = 'neutral' | 'blue' | 'violet' | 'rose' | 'emerald' | 'amber' | 'white' | 'black';
 
 export interface AppSettings {
   theme: ThemeType;

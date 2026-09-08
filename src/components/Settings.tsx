@@ -11,6 +11,7 @@ const accents: { id: AccentColor; color: string; label: string }[] = [
   { id: 'emerald', color: 'bg-emerald-500', label: 'Emerald' },
   { id: 'amber', color: 'bg-amber-500', label: 'Amber' },
   { id: 'white', color: 'bg-white border border-gray-300', label: 'White' },
+  { id: 'black', color: 'bg-black border border-gray-600', label: 'Black' },
 ];
 
 export default function Settings() {
