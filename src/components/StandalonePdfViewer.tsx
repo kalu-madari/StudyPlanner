@@ -112,7 +112,7 @@ const VideoPopup = ({ video, onClose }: { video: FileEntry, onClose: () => void 
           <Play size={12} className="text-accent-main shrink-0" />
           <span className="truncate">{video.custom_title || video.relative_path}</span>
         </div>
-        <button onClick={onClose} className="p-1 hover:bg-sp-bg rounded-lg text-sp-text-secondary hover:text-sp-text">
+        <button onMouseDown={(e) => { e.stopPropagation(); onClose(); }} className="p-1 hover:bg-sp-bg rounded-lg text-sp-text-secondary hover:text-sp-text">
           <X size={14} />
         </button>
       </div>
