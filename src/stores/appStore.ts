@@ -314,7 +314,15 @@ export const useAppStore = create<AppState>((set, get) => ({
   updateSettings: (newSettings) => {
     set((state) => {
       const next = { ...state.settings, ...newSettings };
-      window.electronAPI.saveSettings(next).catch(() => {});
+      // Save to disk — must use setTimeout to ensure window.electronAPI is ready
+      // and to not block the synchronous set() call
+      setTimeout(() => {
+        try {
+          window.electronAPI.saveSettings(next).catch((e: any) => console.error('saveSettings failed:', e));
+        } catch(e) {
+          console.error('saveSettings error:', e);
+        }
+      }, 0);
       return { settings: next };
     });
   },

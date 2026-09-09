@@ -803,12 +803,12 @@ function createWindow() {
 
 app.whenReady().then(() => {
   const dbPath = path.join(app.getPath('userData'), 'study-planner-data.json');
+  const settingsPath = path.join(app.getPath('userData'), 'settings.json');
   db = new JsonDB(dbPath);
-  setupIPC();
+  setupIPC(settingsPath);
   createWindow();
   startReminderChecker();
 });
 
 app.on('window-all-closed', () => app.quit());
 app.on('activate', () => { if (mainWindow === null) createWindow(); });
-
