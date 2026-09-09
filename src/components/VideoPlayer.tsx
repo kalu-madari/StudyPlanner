@@ -714,7 +714,15 @@ export default function VideoPlayer() {
         className={`bg-sp-border hover:bg-accent-main transition-colors flex items-center justify-center relative z-40 ${isHz ? 'w-2 h-full cursor-col-resize' : 'h-2 w-full cursor-row-resize'}`}
         onMouseDown={handleDividerDragStart}
       >
-        <div className={`absolute bg-sp-surface border border-sp-border rounded-full flex items-center justify-center p-1 shadow-lg ${isHz ? 'flex-col -ml-4' : 'flex-row -mt-4'}`}>
+        <div className={`absolute bg-sp-surface border border-sp-border rounded-full flex items-center justify-center p-1 shadow-lg gap-1 ${isHz ? 'flex-col -ml-4' : 'flex-row -mt-4'}`}>
+          <button 
+            onMouseDown={(e) => { e.stopPropagation(); setIsVideoFirst(!isVideoFirst); }}
+            className="p-1 rounded-full hover:bg-sp-surface-2 text-sp-text-secondary cursor-pointer"
+            title="Swap Positions"
+          >
+            <ArrowLeft size={14} className={isHz ? '' : 'rotate-90'} />
+          </button>
+          <div className={`bg-sp-border ${isHz ? 'w-full h-px' : 'h-full w-px'}`} />
           <button 
             onMouseDown={(e) => { e.stopPropagation(); setCustomDirection(d => d === 'horizontal' ? 'vertical' : 'horizontal'); }}
             className="p-1 rounded-full hover:bg-sp-surface-2 text-sp-text-secondary cursor-pointer"

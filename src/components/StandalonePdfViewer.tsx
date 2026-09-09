@@ -282,18 +282,27 @@ export default function StandalonePdfViewer() {
                 Videos ({folderVideos.length}) <ChevronDown size={14} className="ml-1 opacity-70" />
               </button>
               {showVideoSelector && (
-                <div className="absolute right-0 top-full mt-2 bg-sp-surface border border-sp-border rounded-lg shadow-2xl py-1 min-w-[250px] z-50">
-                  <div className="px-3 py-2 border-b border-sp-border text-xs text-sp-text-secondary font-medium">Folder Videos</div>
-                  <div className="max-h-[300px] overflow-y-auto">
-                    {folderVideos.map((video) => (
-                      <button key={video.id} onClick={() => { if (courseId) openVideo(video, courseId); }}
-                        className="w-full flex items-center gap-2 px-3 py-2 text-sm text-sp-text hover:bg-sp-surface-2 transition-colors text-left">
-                        <Play size={14} className="text-accent-main shrink-0" />
-                        <span className="truncate">{getDisplayName(video)}</span>
-                      </button>
-                    ))}
+                  <div className="absolute right-0 top-full mt-2 bg-sp-surface border border-sp-border rounded-lg shadow-2xl py-1 min-w-[300px] z-50">
+                    <div className="px-3 py-2 border-b border-sp-border text-xs text-sp-text-secondary font-medium">Folder Videos</div>
+                    <div className="max-h-[300px] overflow-y-auto">
+                      {folderVideos.map((video) => (
+                        <div key={video.id} className="w-full flex items-center justify-between gap-2 px-3 py-1.5 text-sm text-sp-text hover:bg-sp-surface-2 transition-colors">
+                          <div className="flex items-center gap-2 truncate">
+                            <Play size={14} className="text-accent-main shrink-0" />
+                            <span className="truncate">{getDisplayName(video)}</span>
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button onClick={(e) => { e.stopPropagation(); handleOpenVideoSplit(video, 'custom'); }} className="p-1.5 rounded hover:bg-sp-bg text-sp-text-secondary hover:text-sp-text" title="Split View">
+                              <SplitSquareHorizontal size={14} />
+                            </button>
+                            <button onClick={(e) => { e.stopPropagation(); handleOpenVideoSplit(video, 'popup'); }} className="p-1.5 rounded hover:bg-sp-bg text-sp-text-secondary hover:text-sp-text" title="Popup View">
+                              <PictureInPicture size={14} />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   </div>
-                </div>
               )}
             </div>
           )}
