@@ -333,10 +333,6 @@ export default function VideoPlayer() {
     setLayoutMode(mode);
   };
 
-  const handleToggleFullscreen = async () => {
-    await window.electronAPI.toggleFullscreen();
-  };
-
   // Keyboard
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
     // Don't intercept if PDF viewer has focus
