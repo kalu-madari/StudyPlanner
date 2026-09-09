@@ -5,7 +5,7 @@ import PdfViewer from './PdfViewer';
 import type { FileEntry } from '../types';
 import {
   ArrowLeft, Play, Pause, Volume2, VolumeX, Maximize,
-  Minimize, SkipBack, SkipForward, FileText, ChevronDown,
+  Minimize, SkipBack, SkipForward, StepBack, StepForward, FileText, ChevronDown,
   Layout, Columns, Rows, Square, SlidersHorizontal, X
 } from 'lucide-react';
 
@@ -33,7 +33,7 @@ const LAYOUT_PRESETS: LayoutPreset[] = [
 
 
 export default function VideoPlayer() {
-  const { videoPlayer, closeVideo } = useAppStore();
+  const { videoPlayer, closeVideo, courseFiles, openVideo } = useAppStore();
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const progressRef = useRef<HTMLDivElement>(null);
@@ -55,7 +55,7 @@ export default function VideoPlayer() {
   const [reminderTitle, setReminderTitle] = useState('');
   const [selectedReminders, setSelectedReminders] = useState<Set<'tomorrow' | 'sunday' | 'month_end'>>(new Set());
 
-  // PDF state
+  // Layout states
   const [layoutMode, setLayoutMode] = useState<LayoutMode>('none');
   const [showLayoutMenu, setShowLayoutMenu] = useState(false);
   const [showPdfSelector, setShowPdfSelector] = useState(false);
@@ -76,6 +76,21 @@ export default function VideoPlayer() {
 
   const fileEntry = videoPlayer?.fileEntry;
   const siblingPdfs = videoPlayer?.siblingPdfs || [];
+
+  // Playlist Navigation
+  const courseId = videoPlayer?.courseId;
+  const playlist = courseId ? (courseFiles[courseId] || []).filter(f => f.file_type === 'video') : [];
+  const currentIndex = playlist.findIndex(v => v.id === fileEntry?.id);
+  const hasNext = currentIndex >= 0 && currentIndex < playlist.length - 1;
+  const hasPrev = currentIndex > 0;
+
+  const playNext = useCallback(() => {
+    if (hasNext && courseId) openVideo(playlist[currentIndex + 1], courseId);
+  }, [hasNext, courseId, playlist, currentIndex, openVideo]);
+
+  const playPrev = useCallback(() => {
+    if (hasPrev && courseId) openVideo(playlist[currentIndex - 1], courseId);
+  }, [hasPrev, courseId, playlist, currentIndex, openVideo]);
 
   // Load video URL
   useEffect(() => {
@@ -298,8 +313,15 @@ export default function VideoPlayer() {
 
     switch (e.key) {
       case ' ': case 'k': e.preventDefault(); togglePlay(); break;
-      case 'ArrowLeft': skip(-10); break;
-      case 'ArrowRight': skip(10); break;
+      case 'ArrowLeft': case 'j': skip(-10); break;
+      case 'ArrowRight': case 'l': skip(10); break;
+      case 'h': skip(-30); break;
+      case ';': skip(30); break;
+      case 'n': if (hasNext) playNext(); break;
+      case 'p': 
+        if (e.ctrlKey) { e.preventDefault(); handlePdfButtonClick(); }
+        else if (hasPrev) playPrev();
+        break;
       case 'ArrowUp':
         if (videoRef.current) { const nv = Math.min(1, volume + 0.1); videoRef.current.volume = nv; setVolume(nv); }
         break;
@@ -479,24 +501,40 @@ export default function VideoPlayer() {
         {/* Controls Row */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <button onClick={() => skip(-30)} className="p-1.5 rounded-full hover:bg-white/10 text-white transition-colors flex items-center gap-1" title="Rewind 30s">
+            <button 
+              onClick={playPrev} 
+              disabled={!hasPrev}
+              className="p-1.5 rounded-full hover:bg-white/10 text-white transition-colors disabled:opacity-30 disabled:hover:bg-transparent" 
+              title="Previous Video (P)"
+            >
+              <StepBack size={20} />
+            </button>
+            <button onClick={() => skip(-30)} className="p-1.5 rounded-full hover:bg-white/10 text-white transition-colors flex items-center gap-1" title="Rewind 30s (H)">
               <SkipBack size={16} />
               <span className="text-[10px] font-bold">30</span>
             </button>
-            <button onClick={() => skip(-10)} className="p-1.5 rounded-full hover:bg-white/10 text-white transition-colors flex items-center gap-1" title="Rewind 10s">
+            <button onClick={() => skip(-10)} className="p-1.5 rounded-full hover:bg-white/10 text-white transition-colors flex items-center gap-1" title="Rewind 10s (J)">
               <SkipBack size={18} />
               <span className="text-[10px] font-bold">10</span>
             </button>
-            <button onClick={togglePlay} className="p-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors">
+            <button onClick={togglePlay} className="p-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors" title="Play/Pause (Space, K)">
               {isPlaying ? <Pause size={20} /> : <Play size={20} />}
             </button>
-            <button onClick={() => skip(10)} className="p-1.5 rounded-full hover:bg-white/10 text-white transition-colors flex items-center gap-1" title="Forward 10s">
+            <button onClick={() => skip(10)} className="p-1.5 rounded-full hover:bg-white/10 text-white transition-colors flex items-center gap-1" title="Forward 10s (L)">
               <span className="text-[10px] font-bold">10</span>
               <SkipForward size={18} />
             </button>
-            <button onClick={() => skip(30)} className="p-1.5 rounded-full hover:bg-white/10 text-white transition-colors flex items-center gap-1" title="Forward 30s">
+            <button onClick={() => skip(30)} className="p-1.5 rounded-full hover:bg-white/10 text-white transition-colors flex items-center gap-1" title="Forward 30s (;)">
               <span className="text-[10px] font-bold">30</span>
               <SkipForward size={16} />
+            </button>
+            <button 
+              onClick={playNext} 
+              disabled={!hasNext}
+              className="p-1.5 rounded-full hover:bg-white/10 text-white transition-colors disabled:opacity-30 disabled:hover:bg-transparent" 
+              title="Next Video (N)"
+            >
+              <StepForward size={20} />
             </button>
             <span className="text-white text-xs ml-2">{formatDuration(currentTime)} / {formatDuration(duration)}</span>
           </div>
