@@ -360,8 +360,7 @@ function scanDirectory(dirPath: string, basePath: string): FileNode[] {
   return nodes;
 }
 
-function flattenNodes(nodes: FileNode[], courseId: number, parentPath: string | null = null): void {
-  let order = 0;
+function flattenNodes(nodes: FileNode[], courseId: number, parentPath: string | null = null, orderState = { order: 0 }): void {
   for (const node of nodes) {
     db.addFileEntry({
       course_id: courseId,
@@ -373,10 +372,10 @@ function flattenNodes(nodes: FileNode[], courseId: number, parentPath: string | 
       watched_seconds: 0,
       is_completed: 0,
       parent_path: parentPath,
-      sort_order: order++,
+      sort_order: orderState.order++,
     });
     if (node.children) {
-      flattenNodes(node.children, courseId, node.relativePath);
+      flattenNodes(node.children, courseId, node.relativePath, orderState);
     }
   }
   db.saveFileEntries();
@@ -554,12 +553,19 @@ function setupIPC() {
               return relNorm === targetNorm || relNorm.startsWith(targetNorm + '/');
             })
             .sort((a, b) => a.sort_order - b.sort_order)[0];
-          if (firstInTarget) minSortOrder = firstInTarget.sort_order;
+          if (firstInTarget) {
+            minSortOrder = firstInTarget.sort_order;
+            console.log(`Found firstInTarget: ${firstInTarget.relative_path} with sort_order ${minSortOrder}`);
+          } else {
+            console.log(`NO firstInTarget FOUND for target_path: ${r.target_path}`);
+          }
         }
 
         const unwatchedVideos = entries
           .filter(f => f.file_type === 'video' && f.is_completed === 0 && f.sort_order >= minSortOrder)
           .sort((a, b) => a.sort_order - b.sort_order);
+          
+        console.log(`Filtered unwatchedVideos count: ${unwatchedVideos.length}, first: ${unwatchedVideos[0]?.relative_path} (sort_order: ${unwatchedVideos[0]?.sort_order})`);
 
         let accTime = 0;
         for (const v of unwatchedVideos) {
