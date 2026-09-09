@@ -56,7 +56,7 @@ const VideoPopup = ({ video, onClose }: { video: FileEntry, onClose: () => void 
     window.addEventListener('mousemove', handleMove);
     window.addEventListener('mouseup', handleUp);
     return () => { window.removeEventListener('mousemove', handleMove); window.removeEventListener('mouseup', handleUp); };
-  }, [size]);
+  }, []);
 
   const togglePlay = () => {
     if (!videoRef.current) return;
@@ -137,7 +137,7 @@ const VideoPopup = ({ video, onClose }: { video: FileEntry, onClose: () => void 
           </div>
         </div>
 
-        {isActionActive && <div className="absolute inset-0 z-50 cursor-move" />}
+        {isActionActive && <div className="fixed inset-0 z-[9999]" style={{ cursor: isResizing.current ? 'nwse-resize' : 'move' }} />}
       </div>
 
       <div 
