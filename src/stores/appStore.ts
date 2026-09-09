@@ -71,7 +71,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     set((state) => ({
       currentView: view,
       viewHistory: [...state.viewHistory, current],
-      sidebarVisible: view !== 'video-player',
+      sidebarVisible: view !== 'video-player' && view !== 'pdf-viewer',
     }));
   },
 
@@ -220,6 +220,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   openPdf: async (fileEntry, courseId) => {
     set({
       pdfPlayer: { fileEntry, courseId },
+      sidebarVisible: false,
     });
     get().setView('pdf-viewer');
     await window.electronAPI.toggleFullscreen();
@@ -313,7 +314,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       set({
         currentView: previousView,
         viewHistory: history.slice(0, -1),
-        sidebarVisible: previousView !== 'video-player',
+        sidebarVisible: previousView !== 'video-player' && previousView !== 'pdf-viewer',
       });
     }
   },

@@ -76,7 +76,7 @@ export default function App() {
   return (
     <div className="flex h-screen w-screen bg-background-primary text-text-primary font-ui transition-colors duration-200">
       {/* Title bar drag region — hidden during video playback so top-bar buttons remain clickable */}
-      {currentView !== 'video-player' && (
+      {currentView !== 'video-player' && currentView !== 'pdf-viewer' && (
         <div className="fixed top-0 left-0 right-0 h-[36px] titlebar-drag z-50" />
       )}
 
