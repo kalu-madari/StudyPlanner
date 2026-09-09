@@ -182,6 +182,9 @@ export const useAppStore = create<AppState>((set, get) => ({
   videoPlayer: null,
 
   openVideo: async (fileEntry, courseId, initialPdf, initialLayout, initialVideoFirst) => {
+    if (!get().courseFiles[courseId]) {
+      await get().loadCourseFiles(courseId);
+    }
     const siblingPdfs = await window.electronAPI.getSiblingPdfs(fileEntry.id);
     set({
       videoPlayer: { fileEntry, courseId, siblingPdfs, initialPdf, initialLayout, initialVideoFirst },
@@ -219,6 +222,9 @@ export const useAppStore = create<AppState>((set, get) => ({
   pdfPlayer: null,
 
   openPdf: async (fileEntry, courseId) => {
+    if (!get().courseFiles[courseId]) {
+      await get().loadCourseFiles(courseId);
+    }
     set({
       pdfPlayer: { fileEntry, courseId },
       sidebarVisible: false,
