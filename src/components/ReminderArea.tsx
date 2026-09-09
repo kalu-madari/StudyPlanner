@@ -50,6 +50,22 @@ export default function ReminderArea() {
     .filter(r => new Date(r.remind_at) <= new Date())
     .sort((a, b) => new Date(b.remind_at).getTime() - new Date(a.remind_at).getTime());
 
+  const groupedUpcoming = upcomingReminders.reduce((acc, curr) => {
+    if (!acc[curr.title]) acc[curr.title] = [];
+    acc[curr.title].push(curr);
+    return acc;
+  }, {} as Record<string, typeof upcomingReminders>);
+
+  const groupedPast = pastReminders.reduce((acc, curr) => {
+    if (!acc[curr.title]) acc[curr.title] = [];
+    acc[curr.title].push(curr);
+    return acc;
+  }, {} as Record<string, typeof pastReminders>);
+
+  const pastReminders = reminders
+    .filter(r => new Date(r.remind_at) <= new Date())
+    .sort((a, b) => new Date(b.remind_at).getTime() - new Date(a.remind_at).getTime());
+
   return (
     <div className="h-full overflow-y-auto pt-[52px] px-8 pb-8">
       {/* Header */}
@@ -186,40 +202,47 @@ export default function ReminderArea() {
           </div>
         ) : (
           <div className="space-y-2">
-            {upcomingReminders.map((reminder) => (
-              <div
-                key={reminder.id}
-                className="bg-sp-surface rounded-xl border border-sp-border p-4 flex items-center gap-4 group hover:border-accent-main/30 transition-colors"
-              >
-                <div className="w-10 h-10 rounded-xl bg-accent-main/15 text-accent-main flex items-center justify-center shrink-0">
-                  <Bell size={18} />
+            {Object.values(groupedUpcoming).map((group) => {
+              const mainReminder = group[0];
+              return (
+                <div
+                  key={mainReminder.id}
+                  className="bg-sp-surface rounded-xl border border-sp-border p-4 flex items-center gap-4 group hover:border-accent-main/30 transition-colors"
+                >
+                  <div className="w-10 h-10 rounded-xl bg-accent-main/15 text-accent-main flex items-center justify-center shrink-0">
+                    <Bell size={18} />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-sm font-medium text-sp-text">{mainReminder.title}</div>
+                    {mainReminder.description && (
+                      <div className="text-xs text-sp-text-secondary mt-0.5 truncate">{mainReminder.description}</div>
+                    )}
+                  </div>
+                  <div className="flex flex-col gap-2 shrink-0">
+                    {group.map(reminder => (
+                      <div key={reminder.id} className="flex items-center justify-end gap-3">
+                        {reminder.is_recurring === 1 && (
+                          <span className="flex items-center gap-1 text-xs text-sp-accent">
+                            <RefreshCw size={12} />
+                            {reminder.recurrence_interval}
+                          </span>
+                        )}
+                        <span className="text-sm text-sp-text-secondary flex items-center gap-1">
+                          <Calendar size={13} />
+                          {formatDate(reminder.remind_at)}
+                        </span>
+                        <button
+                          onClick={() => deleteReminder(reminder.id)}
+                          className="p-1.5 rounded-lg hover:bg-sp-surface-2 text-sp-text-secondary hover:text-sp-danger transition-colors opacity-0 group-hover:opacity-100"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
                 </div>
-                <div className="flex-1 min-w-0">
-                  <div className="text-sm font-medium text-sp-text">{reminder.title}</div>
-                  {reminder.description && (
-                    <div className="text-xs text-sp-text-secondary mt-0.5 truncate">{reminder.description}</div>
-                  )}
-                </div>
-                <div className="flex items-center gap-3 shrink-0">
-                  {reminder.is_recurring === 1 && (
-                    <span className="flex items-center gap-1 text-xs text-sp-accent">
-                      <RefreshCw size={12} />
-                      {reminder.recurrence_interval}
-                    </span>
-                  )}
-                  <span className="text-sm text-sp-text-secondary flex items-center gap-1">
-                    <Calendar size={13} />
-                    {formatDate(reminder.remind_at)}
-                  </span>
-                  <button
-                    onClick={() => deleteReminder(reminder.id)}
-                    className="p-1.5 rounded-lg hover:bg-sp-surface-2 text-sp-text-secondary hover:text-sp-danger transition-colors opacity-0 group-hover:opacity-100"
-                  >
-                    <Trash2 size={14} />
-                  </button>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
@@ -232,28 +255,35 @@ export default function ReminderArea() {
             Past ({pastReminders.length})
           </h3>
           <div className="space-y-2 opacity-60">
-            {pastReminders.map((reminder) => (
-              <div
-                key={reminder.id}
-                className="bg-sp-surface rounded-xl border border-sp-border p-4 flex items-center gap-4 group"
-              >
-                <div className="w-10 h-10 rounded-xl bg-sp-surface-2 text-sp-text-secondary flex items-center justify-center shrink-0">
-                  <Bell size={18} />
+            {Object.values(groupedPast).map((group) => {
+              const mainReminder = group[0];
+              return (
+                <div
+                  key={mainReminder.id}
+                  className="bg-sp-surface rounded-xl border border-sp-border p-4 flex items-center gap-4 group"
+                >
+                  <div className="w-10 h-10 rounded-xl bg-sp-surface-2 text-sp-text-secondary flex items-center justify-center shrink-0">
+                    <Bell size={18} />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-sm font-medium text-sp-text">{mainReminder.title}</div>
+                  </div>
+                  <div className="flex flex-col gap-2 shrink-0">
+                    {group.map(reminder => (
+                      <div key={reminder.id} className="flex items-center justify-end gap-3">
+                        <span className="text-sm text-sp-text-secondary">{formatDate(reminder.remind_at)}</span>
+                        <button
+                          onClick={() => deleteReminder(reminder.id)}
+                          className="p-1.5 rounded-lg hover:bg-sp-surface-2 text-sp-text-secondary hover:text-sp-danger transition-colors opacity-0 group-hover:opacity-100"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
                 </div>
-                <div className="flex-1 min-w-0">
-                  <div className="text-sm font-medium text-sp-text">{reminder.title}</div>
-                </div>
-                <div className="flex items-center gap-3 shrink-0">
-                  <span className="text-sm text-sp-text-secondary">{formatDate(reminder.remind_at)}</span>
-                  <button
-                    onClick={() => deleteReminder(reminder.id)}
-                    className="p-1.5 rounded-lg hover:bg-sp-surface-2 text-sp-text-secondary hover:text-sp-danger transition-colors opacity-0 group-hover:opacity-100"
-                  >
-                    <Trash2 size={14} />
-                  </button>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
