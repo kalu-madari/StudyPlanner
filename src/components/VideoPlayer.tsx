@@ -4,7 +4,7 @@ import { formatDuration, calcProgress, getDisplayName } from '../utils/helpers';
 import PdfViewer from './PdfViewer';
 import type { FileEntry, LayoutMode } from '../types';
 import {
-  ArrowLeft, Play, Pause, Volume2, VolumeX, Maximize,
+  ArrowLeft, ArrowLeftRight, Play, Pause, Volume2, VolumeX, Maximize,
   Minimize, SkipBack, SkipForward, StepBack, StepForward, FileText, ChevronDown,
   Layout, Columns, Rows, Square, SlidersHorizontal, X
 } from 'lucide-react';
@@ -720,7 +720,7 @@ export default function VideoPlayer() {
             className="p-1 rounded-full hover:bg-sp-surface-2 text-sp-text-secondary cursor-pointer"
             title="Swap Positions"
           >
-            <ArrowLeft size={14} className={isHz ? '' : 'rotate-90'} />
+            <ArrowLeftRight size={14} className={isHz ? '' : 'rotate-90'} />
           </button>
           <div className={`bg-sp-border ${isHz ? 'w-full h-px' : 'h-full w-px'}`} />
           <button 
@@ -862,4 +862,5 @@ export default function VideoPlayer() {
     </div>
   );
 }
+
 
