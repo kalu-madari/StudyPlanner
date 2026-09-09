@@ -84,8 +84,13 @@ export default function VideoPlayer() {
         setVideoUrl(url);
       });
 
-      // Auto-select PDF if only one
-      if (siblingPdfs.length === 1) {
+      // Auto-select PDF if only one or if there's an exact match
+      const videoBaseName = fileEntry.file_name.replace(/\.[^/.]+$/, '');
+      const primaryPdf = siblingPdfs.find(pdf => pdf.file_name.replace(/\.[^/.]+$/, '') === videoBaseName);
+      
+      if (primaryPdf) {
+        setActivePdf(primaryPdf);
+      } else if (siblingPdfs.length === 1) {
         setActivePdf(siblingPdfs[0]);
       }
     }
@@ -264,13 +269,17 @@ export default function VideoPlayer() {
 
   const handlePdfButtonClick = () => {
     if (siblingPdfs.length === 0) return;
-    if (siblingPdfs.length === 1) {
-      // Single PDF — show layout picker directly
-      setActivePdf(siblingPdfs[0]);
+    
+    const videoBaseName = fileEntry?.file_name ? fileEntry.file_name.replace(/\.[^/.]+$/, '') : '';
+    const primaryPdf = siblingPdfs.find(pdf => pdf.file_name.replace(/\.[^/.]+$/, '') === videoBaseName);
+
+    if (activePdf || primaryPdf || siblingPdfs.length === 1) {
+      if (!activePdf) {
+        setActivePdf(primaryPdf || siblingPdfs[0]);
+      }
       setShowLayoutMenu(!showLayoutMenu);
       setShowPdfSelector(false);
     } else {
-      // Multiple PDFs — show selector first
       setShowPdfSelector(!showPdfSelector);
       setShowLayoutMenu(false);
     }
@@ -443,6 +452,15 @@ export default function VideoPlayer() {
                   ))}
                 </div>
               ))}
+              {siblingPdfs.length > 1 && (
+                <div className="border-t border-sp-border mt-2 pt-1">
+                  <button onClick={() => { setShowLayoutMenu(false); setShowPdfSelector(true); }}
+                    className="w-full flex items-center gap-2 px-3 py-2 text-sm hover:bg-sp-surface-2 transition-colors text-left text-sp-text-secondary hover:text-sp-text">
+                    <FileText size={14} className="shrink-0" />
+                    <span>Other PDFs ({siblingPdfs.length - 1})</span>
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </div>
