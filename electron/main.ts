@@ -158,10 +158,7 @@ class JsonDB {
   getFileEntries(courseId: number): DBFileEntry[] {
     return this.data.fileEntries
       .filter(f => f.course_id === courseId)
-      .sort((a, b) => {
-        if (a.parent_path === b.parent_path) return a.sort_order - b.sort_order;
-        return (a.parent_path || '').localeCompare(b.parent_path || '');
-      });
+      .sort((a, b) => a.sort_order - b.sort_order);
   }
 
   getFileEntry(id: number): DBFileEntry | undefined {
@@ -339,8 +336,6 @@ function scanDirectory(dirPath: string, basePath: string): FileNode[] {
   const nodes: FileNode[] = [];
 
   const sorted = entries.sort((a, b) => {
-    if (a.isDirectory() && !b.isDirectory()) return -1;
-    if (!a.isDirectory() && b.isDirectory()) return 1;
     return a.name.localeCompare(b.name, undefined, { numeric: true });
   });
 
@@ -550,9 +545,16 @@ function setupIPC() {
       if (r.last_assigned_date === todayStr && r.assigned_file_ids) {
         assignedIds = r.assigned_file_ids;
       } else {
+        let minSortOrder = 0;
+        if (r.target_path) {
+          const firstInTarget = entries
+            .filter(f => f.relative_path === r.target_path || f.relative_path.startsWith(r.target_path + '/'))
+            .sort((a, b) => a.sort_order - b.sort_order)[0];
+          if (firstInTarget) minSortOrder = firstInTarget.sort_order;
+        }
+
         const unwatchedVideos = entries
-          .filter(f => f.file_type === 'video' && f.is_completed === 0)
-          .filter(f => !r.target_path || f.relative_path.startsWith(r.target_path))
+          .filter(f => f.file_type === 'video' && f.is_completed === 0 && f.sort_order >= minSortOrder)
           .sort((a, b) => a.sort_order - b.sort_order);
 
         let accTime = 0;

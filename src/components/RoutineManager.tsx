@@ -83,7 +83,7 @@ export default function RoutineManager() {
       dropdowns.push(
         <div key={i} className="mb-4">
           <label className="block text-sm text-sp-text-secondary mb-1">
-            {i === 0 ? 'Target Folder (Optional)' : `Sub-folder Level ${i}`}
+            {i === 0 ? 'Start From Folder (Optional)' : `Sub-folder Level ${i}`}
           </label>
           <select
             value={value}
