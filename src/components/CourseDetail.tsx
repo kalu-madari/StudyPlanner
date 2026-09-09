@@ -252,7 +252,7 @@ export default function CourseDetail() {
                   onClick={() => navigateToFolder(entry.relative_path)}
                   className="flex items-center gap-3 px-4 py-3 rounded-xl bg-sp-surface border border-sp-border hover:border-accent-main/40 cursor-pointer transition-all group"
                 >
-                  <div className="w-10 h-10 rounded-lg bg-sp-warning/15 text-sp-warning flex items-center justify-center shrink-0">
+                  <div className="w-10 h-10 rounded-lg bg-accent-main/15 text-accent-main flex items-center justify-center shrink-0 group-hover:bg-accent-main group-hover:text-accent-foreground transition-colors">
                     <FolderOpen size={20} />
                   </div>
                   <div className="flex-1 min-w-0">
