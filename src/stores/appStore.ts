@@ -13,6 +13,8 @@ interface AppState {
   // Courses
   courses: Course[];
   selectedCourseId: number | null;
+  currentFolderPath: string | null;
+  setCurrentFolderPath: (path: string | null) => void;
   courseStats: Record<number, CourseStats>;
   loadCourses: () => Promise<void>;
   selectCourse: (courseId: number) => void;
@@ -75,6 +77,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   // Courses
   courses: [],
   selectedCourseId: null,
+  currentFolderPath: null,
+  setCurrentFolderPath: (path) => set({ currentFolderPath: path }),
   courseStats: {},
 
   loadCourses: async () => {
@@ -103,7 +107,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   selectCourse: (courseId) => {
-    set({ selectedCourseId: courseId });
+    set({ selectedCourseId: courseId, currentFolderPath: null });
     get().setView('course-detail');
     get().loadCourseFiles(courseId);
     get().loadCourseStats(courseId);

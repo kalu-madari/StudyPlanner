@@ -11,12 +11,11 @@ import {
 export default function CourseDetail() {
   const {
     selectedCourseId, courses, courseFiles, courseStats,
+    currentFolderPath, setCurrentFolderPath,
     loadCourseFiles, loadCourseStats, loadCourses,
     openVideo, setView, deleteCourse
   } = useAppStore();
 
-  // Current folder path for drill-in navigation. null = root
-  const [currentFolderPath, setCurrentFolderPath] = useState<string | null>(null);
   const [showMenu, setShowMenu] = useState(false);
 
   const course = courses.find(c => c.id === selectedCourseId);
