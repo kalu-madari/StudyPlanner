@@ -122,7 +122,7 @@ export interface RoutineTask {
 
 // ─── UI Types ────────────────────────────────────────────────────────────────
 
-export type ViewType = 'dashboard' | 'courses' | 'reminders' | 'routines' | 'course-detail' | 'video-player' | 'settings';
+export type ViewType = 'dashboard' | 'courses' | 'reminders' | 'routines' | 'course-detail' | 'video-player' | 'pdf-viewer' | 'settings';
 
 export interface TreeNode {
   id: number;

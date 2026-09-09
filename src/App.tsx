@@ -8,6 +8,7 @@ import VideoPlayer from './components/VideoPlayer';
 import ReminderArea from './components/ReminderArea';
 import RoutineManager from './components/RoutineManager';
 import Settings from './components/Settings';
+import StandalonePdfViewer from './components/StandalonePdfViewer';
 
 export default function App() {
   const { currentView, sidebarVisible, loadCourses, loadReminders, loadDashboard, loadRoutines, settings, updateSettings } = useAppStore();
@@ -59,6 +60,8 @@ export default function App() {
         return <CourseDetail />;
       case 'video-player':
         return <VideoPlayer />;
+      case 'pdf-viewer':
+        return <StandalonePdfViewer />;
       case 'reminders':
         return <ReminderArea />;
       case 'routines':

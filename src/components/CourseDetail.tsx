@@ -13,7 +13,7 @@ export default function CourseDetail() {
     selectedCourseId, courses, courseFiles, courseStats,
     currentFolderPath, setCurrentFolderPath,
     loadCourseFiles, loadCourseStats, loadCourses,
-    openVideo, setView, deleteCourse
+    openVideo, openPdf, setView, deleteCourse
   } = useAppStore();
 
   const [showMenu, setShowMenu] = useState(false);
@@ -344,7 +344,7 @@ export default function CourseDetail() {
               return (
                 <div
                   key={entry.id}
-                  onClick={() => window.electronAPI.openExternal(entry.file_path)}
+                  onClick={() => openPdf(entry, selectedCourseId!)}
                   className="flex items-center gap-3 px-4 py-3 rounded-xl bg-sp-surface border border-sp-border hover:border-red-500/30 cursor-pointer transition-all group"
                 >
                   <div className="w-10 h-10 rounded-lg bg-red-500/15 text-red-400 flex items-center justify-center shrink-0">

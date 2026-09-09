@@ -31,6 +31,11 @@ interface AppState {
   openVideo: (fileEntry: FileEntry, courseId: number) => Promise<void>;
   closeVideo: () => void;
 
+  // Standalone PDF player
+  pdfPlayer: { fileEntry: FileEntry, courseId: number } | null;
+  openPdf: (fileEntry: FileEntry, courseId: number) => Promise<void>;
+  closePdf: () => void;
+
   // Reminders
   reminders: Reminder[];
   loadReminders: () => Promise<void>;
@@ -208,6 +213,28 @@ export const useAppStore = create<AppState>((set, get) => ({
     // Always refresh global stats
     get().loadDashboard();
     get().loadRoutines();
+  },
+
+  pdfPlayer: null,
+
+  openPdf: async (fileEntry, courseId) => {
+    set({
+      pdfPlayer: { fileEntry, courseId },
+    });
+    get().setView('pdf-viewer');
+    await window.electronAPI.toggleFullscreen();
+  },
+
+  closePdf: async () => {
+    const isFs = await window.electronAPI.isFullscreen();
+    if (isFs) {
+      await window.electronAPI.exitFullscreen();
+    }
+    set({
+      pdfPlayer: null,
+      sidebarVisible: true,
+    });
+    get().goBack();
   },
 
   // Reminders
