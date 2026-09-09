@@ -1,4 +1,4 @@
-﻿import { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import type { FileEntry } from '../types';
 import { getDisplayName } from '../utils/helpers';
 import { X, Minimize2 } from 'lucide-react';
@@ -31,7 +31,7 @@ export default function PdfViewer({ pdfEntry, onClose, onMinimize, onDragStart }
   }, [pdfEntry]);
 
   return (
-    <div className="flex flex-col h-full bg-sp-bg">
+    <div className="flex flex-col w-full h-full bg-sp-bg min-w-0 min-h-0 relative">
       {/* Header */}
       <div 
         className="h-[40px] shrink-0 bg-sp-surface border-b border-sp-border flex items-center justify-between px-3 cursor-grab active:cursor-grabbing select-none"

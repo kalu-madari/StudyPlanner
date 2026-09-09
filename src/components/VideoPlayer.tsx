@@ -108,7 +108,7 @@ export default function VideoPlayer() {
         const total = isHz ? window.innerWidth : window.innerHeight;
         const current = isHz ? e.clientX : e.clientY;
         let percentage = (current / total) * 100;
-        percentage = Math.max(10, Math.min(90, percentage));
+        percentage = Math.max(5, Math.min(95, percentage));
         
         // Wait, if it's left-to-right (horizontal), videoFirst is true by default, so video is on the left.
         // Wait, 'custom' mode render logic: if videoFirst, video is first.
@@ -570,7 +570,7 @@ export default function VideoPlayer() {
     }
 
     return (
-      <div className="pdf-viewer-container border-sp-border" style={{
+      <div className="pdf-viewer-container border-sp-border shrink-0 min-w-0 min-h-0 overflow-hidden relative" style={{
         ...styles,
         borderLeft: layout.dir === 'row' ? '1px solid #2e2e44' : undefined,
         borderTop: layout.dir === 'col' ? '1px solid #2e2e44' : undefined,
