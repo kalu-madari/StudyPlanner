@@ -579,7 +579,7 @@ export default function VideoPlayer() {
         borderLeft: layout.dir === 'row' ? '1px solid #2e2e44' : undefined,
         borderTop: layout.dir === 'col' ? '1px solid #2e2e44' : undefined,
       }}>
-        <PdfViewer pdfEntry={activePdf} onClose={() => setLayoutMode('none')} />
+        <PdfViewer pdfEntry={activePdf} onClose={() => setLayoutMode('none')} layoutDir={layout.dir} />
       </div>
     );
   };

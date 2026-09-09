@@ -8,9 +8,10 @@ interface PdfViewerProps {
   onClose: () => void;
   onMinimize?: () => void;
   onDragStart?: (e: React.MouseEvent) => void;
+  layoutDir?: 'row' | 'col';
 }
 
-export default function PdfViewer({ pdfEntry, onClose, onMinimize, onDragStart }: PdfViewerProps) {
+export default function PdfViewer({ pdfEntry, onClose, onMinimize, onDragStart, layoutDir }: PdfViewerProps) {
   const [pdfUrl, setPdfUrl] = useState('');
 
   // Load PDF url
@@ -20,7 +21,10 @@ export default function PdfViewer({ pdfEntry, onClose, onMinimize, onDragStart }
       try {
         const url = await window.electronAPI.getPdfUrl(pdfEntry.file_path);
         if (!cancelled) {
-          setPdfUrl(url);
+          // If layout is column (top/bottom split, PDF is wide/short), fit the height. 
+          // If row (left/right split, PDF is tall/narrow), fit the width.
+          const viewHash = layoutDir === 'col' ? '#view=Fit' : '#view=FitH';
+          setPdfUrl(url + viewHash);
         }
       } catch (err) {
         console.error('Failed to load PDF:', err);
@@ -28,7 +32,7 @@ export default function PdfViewer({ pdfEntry, onClose, onMinimize, onDragStart }
     };
     loadPdf();
     return () => { cancelled = true; };
-  }, [pdfEntry]);
+  }, [pdfEntry, layoutDir]);
 
   return (
     <div className="flex flex-col w-full h-full bg-sp-bg min-w-0 min-h-0 relative">
