@@ -27,8 +27,6 @@ export default function CourseDetail() {
       loadCourseFiles(selectedCourseId);
       loadCourseStats(selectedCourseId);
     }
-    // Reset to root when switching courses
-    setCurrentFolderPath(null);
   }, [selectedCourseId]);
 
   // Get items for the current folder level only
