@@ -100,8 +100,12 @@ export default function VideoPlayer() {
       });
 
       // Auto-select PDF if only one or if there's an exact match
-      const videoBaseName = fileEntry.file_name.replace(/\.[^/.]+$/, '');
-      const primaryPdf = siblingPdfs.find(pdf => pdf.file_name.replace(/\.[^/.]+$/, '') === videoBaseName);
+      const getBaseName = (pathStr: string) => {
+        const parts = pathStr.split(/[\\/]/);
+        return parts[parts.length - 1].replace(/\.[^/.]+$/, '');
+      };
+      const videoBaseName = getBaseName(fileEntry.file_path);
+      const primaryPdf = siblingPdfs.find(pdf => getBaseName(pdf.file_path) === videoBaseName);
       
       if (primaryPdf) {
         setActivePdf(primaryPdf);
@@ -285,8 +289,12 @@ export default function VideoPlayer() {
   const handlePdfButtonClick = () => {
     if (siblingPdfs.length === 0) return;
     
-    const videoBaseName = fileEntry?.file_name ? fileEntry.file_name.replace(/\.[^/.]+$/, '') : '';
-    const primaryPdf = siblingPdfs.find(pdf => pdf.file_name.replace(/\.[^/.]+$/, '') === videoBaseName);
+    const getBaseName = (pathStr: string) => {
+      const parts = pathStr.split(/[\\/]/);
+      return parts[parts.length - 1].replace(/\.[^/.]+$/, '');
+    };
+    const videoBaseName = fileEntry?.file_path ? getBaseName(fileEntry.file_path) : '';
+    const primaryPdf = siblingPdfs.find(pdf => getBaseName(pdf.file_path) === videoBaseName);
 
     if (activePdf || primaryPdf || siblingPdfs.length === 1) {
       if (!activePdf) {
