@@ -314,31 +314,58 @@ export default function VideoPlayer() {
     setShowLayoutMenu(true);
   };
 
+  const autoOpenPdfMode = (mode: LayoutMode) => {
+    if (siblingPdfs.length === 0) return;
+    
+    if (activePdf) {
+      setLayoutMode(mode);
+      return;
+    }
+    
+    const getBaseName = (pathStr: string) => {
+      const parts = pathStr.split(/[\\/]/);
+      return parts[parts.length - 1].replace(/\.[^/.]+$/, '');
+    };
+    const videoBaseName = fileEntry?.file_path ? getBaseName(fileEntry.file_path) : '';
+    const primaryPdf = siblingPdfs.find(pdf => getBaseName(pdf.file_path) === videoBaseName);
+    
+    setActivePdf(primaryPdf || siblingPdfs[0]);
+    setLayoutMode(mode);
+  };
+
+  const handleToggleFullscreen = async () => {
+    await window.electronAPI.toggleFullscreen();
+  };
+
   // Keyboard
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
     // Don't intercept if PDF viewer has focus
     if ((e.target as HTMLElement)?.closest('.pdf-viewer-container')) return;
 
-    switch (e.key) {
+    switch (e.key.toLowerCase()) {
       case ' ': case 'k': e.preventDefault(); togglePlay(); break;
-      case 'ArrowLeft': case 'j': skip(-10); break;
-      case 'ArrowRight': case 'l': skip(10); break;
+      case 'arrowleft': case 'j': skip(-10); break;
+      case 'arrowright': case 'l': skip(10); break;
       case 'h': skip(-30); break;
       case ';': skip(30); break;
       case 'n': if (hasNext) playNext(); break;
       case 'p': 
-        if (e.ctrlKey) { e.preventDefault(); handlePdfButtonClick(); }
+        if (e.ctrlKey && e.shiftKey) { e.preventDefault(); autoOpenPdfMode('popup'); }
+        else if (e.ctrlKey) { e.preventDefault(); handlePdfButtonClick(); }
         else if (hasPrev) playPrev();
         break;
-      case 'ArrowUp':
+      case 'c':
+        if (e.ctrlKey && e.shiftKey) { e.preventDefault(); autoOpenPdfMode('custom'); }
+        break;
+      case 'arrowup':
         if (videoRef.current) { const nv = Math.min(1, volume + 0.1); videoRef.current.volume = nv; setVolume(nv); }
         break;
-      case 'ArrowDown':
+      case 'arrowdown':
         if (videoRef.current) { const nv = Math.max(0, volume - 0.1); videoRef.current.volume = nv; setVolume(nv); }
         break;
       case 'm': toggleMute(); break;
       case 'f': handleToggleFullscreen(); break;
-      case 'Escape':
+      case 'escape':
         if (layoutMode !== 'none') { setLayoutMode('none'); }
         else { handleBack(); }
         break;

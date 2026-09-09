@@ -175,9 +175,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     const siblingPdfs = await window.electronAPI.getSiblingPdfs(fileEntry.id);
     set({
       videoPlayer: { fileEntry, courseId, siblingPdfs },
-      currentView: 'video-player',
-      sidebarVisible: false,
     });
+    get().setView('video-player');
     await window.electronAPI.toggleFullscreen();
   },
 
