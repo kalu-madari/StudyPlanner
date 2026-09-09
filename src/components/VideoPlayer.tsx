@@ -72,6 +72,7 @@ export default function VideoPlayer() {
 
   // Custom Divider Drag State
   const isDividerDragging = useRef(false);
+  const [isGlobalDragging, setIsGlobalDragging] = useState(false);
 
   const fileEntry = videoPlayer?.fileEntry;
   const siblingPdfs = videoPlayer?.siblingPdfs || [];
@@ -120,6 +121,7 @@ export default function VideoPlayer() {
     const handleMouseUp = () => {
       isPopupDragging.current = false;
       isDividerDragging.current = false;
+      setIsGlobalDragging(false);
       document.body.style.cursor = '';
     };
 
@@ -133,6 +135,7 @@ export default function VideoPlayer() {
 
   const handlePopupDragStart = (e: React.MouseEvent) => {
     isPopupDragging.current = true;
+    setIsGlobalDragging(true);
     popupDragOffset.current = {
       x: e.clientX - popupPos.x,
       y: e.clientY - popupPos.y
@@ -142,6 +145,7 @@ export default function VideoPlayer() {
   const handleDividerDragStart = (e: React.MouseEvent) => {
     e.preventDefault();
     isDividerDragging.current = true;
+    setIsGlobalDragging(true);
     document.body.style.cursor = customDirection === 'horizontal' ? 'col-resize' : 'row-resize';
   };
 
@@ -706,6 +710,7 @@ export default function VideoPlayer() {
     <div className="h-full w-full bg-black relative select-none overflow-hidden flex"
       style={{ flexDirection: layout.dir === 'row' ? 'row' : 'column' }}
     >
+      {isGlobalDragging && <div className="fixed inset-0 z-[9999]" style={{ cursor: document.body.style.cursor }} />}
       {renderCompletionModal()}
       {layoutMode === 'popup' || layoutMode === 'none' ? (
         <>
