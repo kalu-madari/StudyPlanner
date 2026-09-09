@@ -394,7 +394,25 @@ function flattenNodes(nodes: FileNode[], courseId: number, parentPath: string | 
 
 // ─── IPC Handlers ────────────────────────────────────────────────────────────
 
-function setupIPC() {
+function setupIPC(settingsPath: string) {
+  // ─── Settings Handlers ───────────────────────────────────────────────────────
+  ipcMain.handle('settings:load', async () => {
+    try {
+      if (fs.existsSync(settingsPath)) {
+        const raw = fs.readFileSync(settingsPath, 'utf-8');
+        return JSON.parse(raw);
+      }
+    } catch (e) { console.error('Failed to load settings:', e); }
+    return null;
+  });
+
+  ipcMain.handle('settings:save', async (_event, settings: object) => {
+    try {
+      fs.writeFileSync(settingsPath, JSON.stringify(settings, null, 2), 'utf-8');
+    } catch (e) { console.error('Failed to save settings:', e); }
+    return { success: true };
+  });
+
   ipcMain.handle('dialog:selectFolder', async () => {
     const result = await dialog.showOpenDialog(mainWindow!, {
       properties: ['openDirectory'],

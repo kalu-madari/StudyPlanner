@@ -11,9 +11,10 @@ import Settings from './components/Settings';
 import StandalonePdfViewer from './components/StandalonePdfViewer';
 
 export default function App() {
-  const { currentView, sidebarVisible, loadCourses, loadReminders, loadDashboard, loadRoutines, settings, updateSettings } = useAppStore();
+  const { currentView, sidebarVisible, loadCourses, loadReminders, loadDashboard, loadRoutines, loadSettings, settings, updateSettings } = useAppStore();
 
   useEffect(() => {
+    loadSettings();
     loadCourses();
     loadReminders();
     loadDashboard();

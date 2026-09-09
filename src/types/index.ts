@@ -19,6 +19,8 @@ export interface ElectronAPI {
   getDashboardStats: () => Promise<DashboardStats>;
   getRecentActivity: () => Promise<(FileEntry & { course_title: string })[]>;
   getRecentPdfs: () => Promise<(FileEntry & { course_title: string })[]>;
+  loadSettings: () => Promise<{ theme: string; accent: string; textAccent: string } | null>;
+  saveSettings: (settings: object) => Promise<{ success: boolean }>;
   addReminder: (reminder: ReminderInput) => Promise<{ success: boolean; id: number }>;
   getAllReminders: () => Promise<Reminder[]>;
   deleteReminder: (id: number) => Promise<{ success: boolean }>;
@@ -156,4 +158,5 @@ export interface AppSettings {
   accent: AccentColor;
   textAccent: AccentColor;
 }
+
 

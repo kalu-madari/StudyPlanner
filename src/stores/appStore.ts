@@ -57,6 +57,7 @@ interface AppState {
 
   // Settings
   settings: { theme: 'light' | 'dark' | 'system', accent: AccentColor, textAccent: AccentColor };
+  loadSettings: () => Promise<void>;
   updateSettings: (newSettings: Partial<{ theme: 'light' | 'dark' | 'system', accent: AccentColor, textAccent: AccentColor }>) => void;
 
   // Previous view stack for back navigation
@@ -302,20 +303,18 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   // Settings
-  settings: (() => {
+  settings: { theme: 'dark', accent: 'blue', textAccent: 'blue' },
+  loadSettings: async () => {
     try {
-      const saved = localStorage.getItem('sp-settings');
-      if (saved) return JSON.parse(saved);
+      const saved = await window.electronAPI.loadSettings();
+      if (saved) set({ settings: { ...get().settings, ...saved } });
     } catch(e) {}
-    return { theme: 'dark', accent: 'blue', textAccent: 'blue' };
-  })(),
+  },
+
   updateSettings: (newSettings) => {
     set((state) => {
       const next = { ...state.settings, ...newSettings };
-      // In a real app we'd save this to JSON config via Electron IPC, but for now we persist in localStorage
-      try {
-        localStorage.setItem('sp-settings', JSON.stringify(next));
-      } catch (e) {}
+      window.electronAPI.saveSettings(next).catch(() => {});
       return { settings: next };
     });
   },
