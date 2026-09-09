@@ -28,7 +28,7 @@ interface AppState {
 
   // Video player
   videoPlayer: VideoPlayerState | null;
-  openVideo: (fileEntry: FileEntry, courseId: number) => Promise<void>;
+  openVideo: (fileEntry: FileEntry, courseId: number, initialPdf?: FileEntry, initialLayout?: 'none' | 'popup' | 'custom') => Promise<void>;
   closeVideo: () => void;
 
   // Standalone PDF player
@@ -180,10 +180,10 @@ export const useAppStore = create<AppState>((set, get) => ({
   // Video player
   videoPlayer: null,
 
-  openVideo: async (fileEntry, courseId) => {
+  openVideo: async (fileEntry, courseId, initialPdf, initialLayout) => {
     const siblingPdfs = await window.electronAPI.getSiblingPdfs(fileEntry.id);
     set({
-      videoPlayer: { fileEntry, courseId, siblingPdfs },
+      videoPlayer: { fileEntry, courseId, siblingPdfs, initialPdf, initialLayout },
     });
     get().setView('video-player');
     await window.electronAPI.toggleFullscreen();

@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import { useAppStore } from '../stores/appStore';
 import { formatDuration, calcProgress, getDisplayName } from '../utils/helpers';
 import PdfViewer from './PdfViewer';
-import type { FileEntry } from '../types';
+import type { FileEntry, LayoutMode } from '../types';
 import {
   ArrowLeft, Play, Pause, Volume2, VolumeX, Maximize,
   Minimize, SkipBack, SkipForward, StepBack, StepForward, FileText, ChevronDown,
@@ -15,10 +15,6 @@ import {
   - 'popup'        → PDF in floating popup overlay
   - 'custom'       → custom slider
 */
-type LayoutMode =
-  | 'none' | 'popup'
-  | 'custom';
-
 interface LayoutPreset {
   id: LayoutMode;
   label: string;
@@ -56,10 +52,11 @@ export default function VideoPlayer() {
   const [selectedReminders, setSelectedReminders] = useState<Set<'tomorrow' | 'sunday' | 'month_end'>>(new Set());
 
   // Layout states
-  const [layoutMode, setLayoutMode] = useState<LayoutMode>('none');
+  const [layoutMode, setLayoutMode] = useState<LayoutMode>(videoPlayer?.initialLayout || 'none');
   const [showLayoutMenu, setShowLayoutMenu] = useState(false);
   const [showPdfSelector, setShowPdfSelector] = useState(false);
-  const [activePdf, setActivePdf] = useState<FileEntry | null>(null);
+  const [showVideoSelector, setShowVideoSelector] = useState(false);
+  const [activePdf, setActivePdf] = useState<FileEntry | null>(videoPlayer?.initialPdf || null);
   const [customSplit, setCustomSplit] = useState(50); // percentage for video
   const [customDirection, setCustomDirection] = useState<'horizontal' | 'vertical'>('horizontal');
   
@@ -83,6 +80,9 @@ export default function VideoPlayer() {
   const currentIndex = playlist.findIndex(v => v.id === fileEntry?.id);
   const hasNext = currentIndex >= 0 && currentIndex < playlist.length - 1;
   const hasPrev = currentIndex > 0;
+  
+  const folderVideos = playlist.filter(v => v.parent_path === fileEntry?.parent_path && v.id !== fileEntry?.id);
+  const otherPdfs = siblingPdfs.filter(p => p.id !== activePdf?.id);
 
   const playNext = useCallback(() => {
     if (hasNext && courseId) openVideo(playlist[currentIndex + 1], courseId);
@@ -100,17 +100,19 @@ export default function VideoPlayer() {
       });
 
       // Auto-select PDF if only one or if there's an exact match
-      const getBaseName = (pathStr: string) => {
-        const parts = pathStr.split(/[\\/]/);
-        return parts[parts.length - 1].replace(/\.[^/.]+$/, '');
-      };
-      const videoBaseName = getBaseName(fileEntry.file_path);
-      const primaryPdf = siblingPdfs.find(pdf => getBaseName(pdf.file_path) === videoBaseName);
-      
-      if (primaryPdf) {
-        setActivePdf(primaryPdf);
-      } else if (siblingPdfs.length === 1) {
-        setActivePdf(siblingPdfs[0]);
+      if (!activePdf) {
+        const getBaseName = (pathStr: string) => {
+          const parts = pathStr.split(/[\\/]/);
+          return parts[parts.length - 1].replace(/\.[^/.]+$/, '');
+        };
+        const videoBaseName = getBaseName(fileEntry.file_path);
+        const primaryPdf = siblingPdfs.find(pdf => getBaseName(pdf.file_path) === videoBaseName);
+        
+        if (primaryPdf) {
+          setActivePdf(primaryPdf);
+        } else if (siblingPdfs.length === 1) {
+          setActivePdf(siblingPdfs[0]);
+        }
       }
     }
 
@@ -457,8 +459,37 @@ export default function VideoPlayer() {
           {isCompleted && <span className="ml-2 text-xs bg-sp-success/20 text-sp-success px-2 py-0.5 rounded-full">✓ Done</span>}
         </span>
 
-        {/* PDF Button */}
-        <div className="relative flex items-center gap-2">
+        {/* Header Right Group */}
+        <div className="flex items-center gap-2">
+          {/* Video Selector */}
+          {folderVideos.length > 0 && (
+            <div className="relative">
+              <button 
+                onClick={() => { setShowVideoSelector(!showVideoSelector); setShowPdfSelector(false); setShowLayoutMenu(false); }} 
+                className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-black/40 hover:bg-black/60 text-white transition-colors text-sm"
+              >
+                <Play size={16} />
+                Video <ChevronDown size={14} className="ml-1 opacity-70" />
+              </button>
+              {showVideoSelector && (
+                <div className="absolute right-0 top-full mt-2 bg-sp-surface border border-sp-border rounded-lg shadow-2xl py-1 min-w-[250px] z-50">
+                  <div className="px-3 py-2 border-b border-sp-border text-xs text-sp-text-secondary font-medium">Other Videos</div>
+                  <div className="max-h-[300px] overflow-y-auto">
+                    {folderVideos.map((video) => (
+                      <button key={video.id} onClick={() => { if (courseId) openVideo(video, courseId); setShowVideoSelector(false); }}
+                        className="w-full flex items-center gap-2 px-3 py-2 text-sm text-sp-text hover:bg-sp-surface-2 transition-colors text-left">
+                        <Play size={14} className="text-accent-main shrink-0" />
+                        <span className="truncate">{getDisplayName(video)}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* PDF Button */}
+          <div className="relative flex items-center gap-2">
           {isPdfVisible && (
             <button onClick={() => setLayoutMode('none')} className="flex items-center gap-1 px-2 py-1.5 rounded-lg bg-red-500/30 hover:bg-red-500/50 text-white transition-colors text-sm">
               <X size={14} />
@@ -514,8 +545,9 @@ export default function VideoPlayer() {
                   </button>
                 </div>
               )}
-            </div>
-          )}
+              </div>
+            )}
+          </div>
         </div>
       </div>
 

@@ -136,10 +136,14 @@ export interface TreeNode {
   isExpanded?: boolean;
 }
 
+export type LayoutMode = 'none' | 'popup' | 'custom';
+
 export interface VideoPlayerState {
   fileEntry: FileEntry;
   courseId: number;
   siblingPdfs: FileEntry[];
+  initialPdf?: FileEntry;
+  initialLayout?: LayoutMode;
 }
 
 export type ThemeType = 'light' | 'dark' | 'system';
