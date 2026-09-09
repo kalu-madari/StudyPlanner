@@ -46,15 +46,15 @@ export default function ReminderArea() {
     .filter(r => new Date(r.remind_at) > new Date())
     .sort((a, b) => new Date(a.remind_at).getTime() - new Date(b.remind_at).getTime());
 
-  const pastReminders = reminders
-    .filter(r => new Date(r.remind_at) <= new Date())
-    .sort((a, b) => new Date(b.remind_at).getTime() - new Date(a.remind_at).getTime());
-
-  const groupedUpcoming = upcomingReminders.reduce((acc, curr) => {
+const groupedUpcoming = upcomingReminders.reduce((acc, curr) => {
     if (!acc[curr.title]) acc[curr.title] = [];
     acc[curr.title].push(curr);
     return acc;
   }, {} as Record<string, typeof upcomingReminders>);
+
+  const pastReminders = reminders
+    .filter(r => new Date(r.remind_at) <= new Date())
+    .sort((a, b) => new Date(b.remind_at).getTime() - new Date(a.remind_at).getTime());
 
   const groupedPast = pastReminders.reduce((acc, curr) => {
     if (!acc[curr.title]) acc[curr.title] = [];
@@ -62,11 +62,7 @@ export default function ReminderArea() {
     return acc;
   }, {} as Record<string, typeof pastReminders>);
 
-  const pastReminders = reminders
-    .filter(r => new Date(r.remind_at) <= new Date())
-    .sort((a, b) => new Date(b.remind_at).getTime() - new Date(a.remind_at).getTime());
-
-  return (
+return (
     <div className="h-full overflow-y-auto pt-[52px] px-8 pb-8">
       {/* Header */}
       <div className="flex items-center justify-between mb-8">
@@ -290,3 +286,5 @@ export default function ReminderArea() {
     </div>
   );
 }
+
+

@@ -14,14 +14,6 @@ export default function App() {
   const { currentView, sidebarVisible, loadCourses, loadReminders, loadDashboard, loadRoutines, settings, updateSettings } = useAppStore();
 
   useEffect(() => {
-    // Load initial settings
-    try {
-      const saved = localStorage.getItem('sp-settings');
-      if (saved) {
-        updateSettings(JSON.parse(saved));
-      }
-    } catch(e) {}
-
     loadCourses();
     loadReminders();
     loadDashboard();

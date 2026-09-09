@@ -302,7 +302,13 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   // Settings
-  settings: { theme: 'dark', accent: 'blue', textAccent: 'blue' },
+  settings: (() => {
+    try {
+      const saved = localStorage.getItem('sp-settings');
+      if (saved) return JSON.parse(saved);
+    } catch(e) {}
+    return { theme: 'dark', accent: 'blue', textAccent: 'blue' };
+  })(),
   updateSettings: (newSettings) => {
     set((state) => {
       const next = { ...state.settings, ...newSettings };
@@ -328,4 +334,5 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
   },
 }));
+
 
