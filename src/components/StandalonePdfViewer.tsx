@@ -8,6 +8,13 @@ const VideoPopup = ({ video, onClose }: { video: FileEntry, onClose: () => void 
   const [pos, setPos] = useState({ x: 20, y: 80 });
   const [size, setSize] = useState({ w: 400, h: 250 });
   const [url, setUrl] = useState('');
+  const [isPlaying, setIsPlaying] = useState(true);
+  const [progress, setProgress] = useState(0);
+  const [showControls, setShowControls] = useState(false);
+  const [isActionActive, setIsActionActive] = useState(false);
+  
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const progressRef = useRef<HTMLDivElement>(null);
   
   useEffect(() => {
     window.electronAPI.getVideoUrl(video.file_path).then(setUrl);
@@ -15,31 +22,93 @@ const VideoPopup = ({ video, onClose }: { video: FileEntry, onClose: () => void 
 
   const isDragging = useRef(false);
   const dragOffset = useRef({ x: 0, y: 0 });
-
   const handleDragStart = (e: React.MouseEvent) => {
     isDragging.current = true;
     dragOffset.current = { x: e.clientX - pos.x, y: e.clientY - pos.y };
+    setIsActionActive(true);
+  };
+
+  const isResizing = useRef(false);
+  const resizeStart = useRef({ w: 0, h: 0, x: 0, y: 0 });
+  const handleResizeStart = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    isResizing.current = true;
+    resizeStart.current = { w: size.w, h: size.h, x: e.clientX, y: e.clientY };
+    setIsActionActive(true);
   };
 
   useEffect(() => {
     const handleMove = (e: MouseEvent) => {
-      if (isDragging.current) setPos({ x: e.clientX - dragOffset.current.x, y: e.clientY - dragOffset.current.y });
+      if (isDragging.current) {
+        setPos({ x: e.clientX - dragOffset.current.x, y: e.clientY - dragOffset.current.y });
+      } else if (isResizing.current) {
+        setSize({
+          w: Math.max(200, resizeStart.current.w + (e.clientX - resizeStart.current.x)),
+          h: Math.max(150, resizeStart.current.h + (e.clientY - resizeStart.current.y))
+        });
+      }
     };
-    const handleUp = () => isDragging.current = false;
+    const handleUp = () => {
+      isDragging.current = false;
+      isResizing.current = false;
+      setIsActionActive(false);
+    };
     window.addEventListener('mousemove', handleMove);
     window.addEventListener('mouseup', handleUp);
     return () => { window.removeEventListener('mousemove', handleMove); window.removeEventListener('mouseup', handleUp); };
+  }, [size]);
+
+  const togglePlay = () => {
+    if (!videoRef.current) return;
+    if (videoRef.current.paused) videoRef.current.play();
+    else videoRef.current.pause();
+  };
+
+  const skip = (seconds: number) => {
+    if (!videoRef.current) return;
+    videoRef.current.currentTime += seconds;
+  };
+
+  const handleTimeUpdate = () => {
+    if (!videoRef.current) return;
+    if (videoRef.current.duration) {
+      setProgress((videoRef.current.currentTime / videoRef.current.duration) * 100);
+    }
+  };
+
+  const handleProgressClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    e.stopPropagation();
+    if (!progressRef.current || !videoRef.current) return;
+    const rect = progressRef.current.getBoundingClientRect();
+    const clickPos = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    videoRef.current.currentTime = clickPos * videoRef.current.duration;
+  };
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      switch (e.key.toLowerCase()) {
+        case ' ': case 'k': e.preventDefault(); togglePlay(); break;
+        case 'j': skip(-10); break;
+        case 'l': skip(10); break;
+        case 'h': skip(-30); break;
+        case ';': skip(30); break;
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
   if (!url) return null;
 
   return (
     <div className="absolute z-50 rounded-xl overflow-hidden shadow-2xl border border-sp-border bg-black flex flex-col"
-      style={{ left: pos.x, top: pos.y, width: size.w, height: size.h, resize: 'both', minWidth: 200, minHeight: 150 }}
-      onMouseUp={(e) => setSize({ w: e.currentTarget.offsetWidth, h: e.currentTarget.offsetHeight })}
+      style={{ left: pos.x, top: pos.y, width: size.w, height: size.h }}
+      onMouseEnter={() => setShowControls(true)}
+      onMouseLeave={() => setShowControls(false)}
     >
-      <div className="flex items-center justify-between px-3 py-2 bg-sp-surface border-b border-sp-border cursor-move" onMouseDown={handleDragStart}>
-        <div className="flex items-center gap-2 text-xs text-sp-text truncate pr-4">
+      <div className={`flex-none flex items-center justify-between px-3 py-2 bg-sp-surface border-b border-sp-border cursor-move transition-opacity duration-300 ${showControls ? 'opacity-100' : 'opacity-0'}`} onMouseDown={handleDragStart}>
+        <div className="flex items-center gap-2 text-xs text-sp-text truncate pr-4 pointer-events-none">
           <Play size={12} className="text-accent-main shrink-0" />
           <span className="truncate">{video.custom_title || video.relative_path}</span>
         </div>
@@ -47,9 +116,34 @@ const VideoPopup = ({ video, onClose }: { video: FileEntry, onClose: () => void 
           <X size={14} />
         </button>
       </div>
-      <div className="flex-1 w-full bg-black">
-        <video src={url} controls className="w-full h-full object-contain" autoPlay />
+      
+      <div className="flex-1 w-full bg-black relative">
+        <video 
+          ref={videoRef} 
+          src={url} 
+          className="w-full h-full object-contain" 
+          autoPlay 
+          onClick={togglePlay}
+          onPlay={() => setIsPlaying(true)}
+          onPause={() => setIsPlaying(false)}
+          onTimeUpdate={handleTimeUpdate}
+        />
+        
+        <div className={`absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 to-transparent p-3 pt-6 transition-opacity duration-300 ${showControls ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}>
+          <div ref={progressRef} onClick={handleProgressClick} className="w-full h-1.5 bg-white/20 rounded-full cursor-pointer group hover:h-2 transition-all">
+            <div className="h-full bg-accent-main rounded-full relative" style={{ width: `${progress}%` }}>
+               <div className="absolute right-0 top-1/2 -translate-y-1/2 w-3 h-3 bg-white rounded-full opacity-0 group-hover:opacity-100 shadow-lg" />
+            </div>
+          </div>
+        </div>
+
+        {isActionActive && <div className="absolute inset-0 z-50 cursor-move" />}
       </div>
+
+      <div 
+        className="absolute bottom-0 right-0 w-4 h-4 cursor-nwse-resize z-50"
+        onMouseDown={handleResizeStart}
+      />
     </div>
   );
 };
@@ -170,7 +264,7 @@ export default function StandalonePdfViewer() {
                     <SplitSquareHorizontal size={14} /> Split View
                   </button>
                   <button onClick={() => handleOpenVideoSplit(associatedVideo, 'popup')} className="w-full flex items-center gap-2 px-3 py-2 text-sm text-sp-text hover:bg-sp-surface-2 transition-colors text-left">
-                    <PictureInPicture size={14} /> PDF in Popup
+                    <PictureInPicture size={14} /> Popup View
                   </button>
                 </div>
               )}
@@ -250,6 +344,8 @@ export default function StandalonePdfViewer() {
     </div>
   );
 }
+
+
 
 
 
