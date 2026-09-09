@@ -547,8 +547,12 @@ function setupIPC() {
       } else {
         let minSortOrder = 0;
         if (r.target_path) {
+          const targetNorm = r.target_path.replace(/\\/g, '/');
           const firstInTarget = entries
-            .filter(f => f.relative_path === r.target_path || f.relative_path.startsWith(r.target_path + '/'))
+            .filter(f => {
+              const relNorm = f.relative_path.replace(/\\/g, '/');
+              return relNorm === targetNorm || relNorm.startsWith(targetNorm + '/');
+            })
             .sort((a, b) => a.sort_order - b.sort_order)[0];
           if (firstInTarget) minSortOrder = firstInTarget.sort_order;
         }
