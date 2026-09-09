@@ -59,6 +59,7 @@ export default function VideoPlayer() {
   const [activePdf, setActivePdf] = useState<FileEntry | null>(videoPlayer?.initialPdf || null);
   const [customSplit, setCustomSplit] = useState(50); // percentage for video
   const [customDirection, setCustomDirection] = useState<'horizontal' | 'vertical'>('horizontal');
+  const [isVideoFirst, setIsVideoFirst] = useState(videoPlayer?.initialVideoFirst ?? true);
   
   // Popup window states
   const [popupPos, setPopupPos] = useState({ x: window.innerWidth - 420, y: 80 });
@@ -398,6 +399,7 @@ export default function VideoPlayer() {
         pdf: isHz ? `h-full` : `w-full`,
         pdfSize: 100 - customSplit,
         dir: isHz ? 'row' as const : 'col' as const,
+        videoFirst: isVideoFirst,
       };
     }
 
@@ -852,3 +854,4 @@ export default function VideoPlayer() {
     </div>
   );
 }
+

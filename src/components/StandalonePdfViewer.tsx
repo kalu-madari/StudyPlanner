@@ -1,8 +1,58 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useAppStore } from '../stores/appStore';
 import { getDisplayName } from '../utils/helpers';
-import { ArrowLeft, Maximize, Minimize, FileText, Play, ChevronDown, SplitSquareHorizontal, PictureInPicture } from 'lucide-react';
+import { ArrowLeft, Maximize, Minimize, FileText, Play, ChevronDown, SplitSquareHorizontal, PictureInPicture, X } from 'lucide-react';
 import type { FileEntry } from '../types';
+
+const VideoPopup = ({ video, onClose }: { video: FileEntry, onClose: () => void }) => {
+  const [pos, setPos] = useState({ x: 20, y: 80 });
+  const [size, setSize] = useState({ w: 400, h: 250 });
+  const [url, setUrl] = useState('');
+  
+  useEffect(() => {
+    window.electronAPI.getVideoUrl(video.file_path).then(setUrl);
+  }, [video]);
+
+  const isDragging = useRef(false);
+  const dragOffset = useRef({ x: 0, y: 0 });
+
+  const handleDragStart = (e: React.MouseEvent) => {
+    isDragging.current = true;
+    dragOffset.current = { x: e.clientX - pos.x, y: e.clientY - pos.y };
+  };
+
+  useEffect(() => {
+    const handleMove = (e: MouseEvent) => {
+      if (isDragging.current) setPos({ x: e.clientX - dragOffset.current.x, y: e.clientY - dragOffset.current.y });
+    };
+    const handleUp = () => isDragging.current = false;
+    window.addEventListener('mousemove', handleMove);
+    window.addEventListener('mouseup', handleUp);
+    return () => { window.removeEventListener('mousemove', handleMove); window.removeEventListener('mouseup', handleUp); };
+  }, []);
+
+  if (!url) return null;
+
+  return (
+    <div className="absolute z-50 rounded-xl overflow-hidden shadow-2xl border border-sp-border bg-black flex flex-col"
+      style={{ left: pos.x, top: pos.y, width: size.w, height: size.h, resize: 'both', minWidth: 200, minHeight: 150 }}
+      onMouseUp={(e) => setSize({ w: e.currentTarget.offsetWidth, h: e.currentTarget.offsetHeight })}
+    >
+      <div className="flex items-center justify-between px-3 py-2 bg-sp-surface border-b border-sp-border cursor-move" onMouseDown={handleDragStart}>
+        <div className="flex items-center gap-2 text-xs text-sp-text truncate pr-4">
+          <Play size={12} className="text-accent-main shrink-0" />
+          <span className="truncate">{video.custom_title || video.relative_path}</span>
+        </div>
+        <button onClick={onClose} className="p-1 hover:bg-sp-bg rounded-lg text-sp-text-secondary hover:text-sp-text">
+          <X size={14} />
+        </button>
+      </div>
+      <div className="flex-1 w-full bg-black">
+        <video src={url} controls className="w-full h-full object-contain" autoPlay />
+      </div>
+    </div>
+  );
+};
 
 export default function StandalonePdfViewer() {
   const { pdfPlayer, closePdf, courseFiles, openVideo, openPdf } = useAppStore();
@@ -12,6 +62,7 @@ export default function StandalonePdfViewer() {
   const [showVideoSelector, setShowVideoSelector] = useState(false);
   const [showPdfSelector, setShowPdfSelector] = useState(false);
   const [showLayoutMenu, setShowLayoutMenu] = useState(false);
+  const [popupVideo, setPopupVideo] = useState<FileEntry | null>(null);
 
   const fileEntry = pdfPlayer?.fileEntry;
   const courseId = pdfPlayer?.courseId;
@@ -74,8 +125,13 @@ export default function StandalonePdfViewer() {
   const associatedVideo = folderVideos.find(v => getBaseName(v.file_path) === pdfBaseName);
 
   const handleOpenVideoSplit = (video: FileEntry, layout: 'custom' | 'popup') => {
-    if (courseId) {
-      openVideo(video, courseId, fileEntry, layout);
+    if (layout === 'custom') {
+      if (courseId) {
+        openVideo(video, courseId, fileEntry, 'custom', false);
+      }
+    } else {
+      setPopupVideo(video);
+      setShowLayoutMenu(false);
     }
   };
 
@@ -182,16 +238,18 @@ export default function StandalonePdfViewer() {
             {isFullscreen ? <Minimize size={18} /> : <Maximize size={18} />}
           </button>
         </div>
-      </div>
-
-      {/* PDF iframe */}
+      </div>      {/* PDF iframe */}
       <div className="flex-1 w-full relative">
         <iframe
           src={pdfUrl}
           className="absolute inset-0 w-full h-full border-none"
           title={getDisplayName(fileEntry)}
         />
+        {popupVideo && <VideoPopup video={popupVideo} onClose={() => setPopupVideo(null)} />}
       </div>
     </div>
   );
 }
+
+
+

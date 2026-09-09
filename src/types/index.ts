@@ -144,6 +144,7 @@ export interface VideoPlayerState {
   siblingPdfs: FileEntry[];
   initialPdf?: FileEntry;
   initialLayout?: LayoutMode;
+  initialVideoFirst?: boolean;
 }
 
 export type ThemeType = 'light' | 'dark' | 'system';
