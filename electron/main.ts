@@ -773,6 +773,7 @@ function createWindow() {
     minWidth: 1000,
     minHeight: 700,
     backgroundColor: '#0f0f13',
+    icon: path.join(__dirname, '../build/icon.ico'),
     titleBarStyle: 'hidden',
     titleBarOverlay: {
       color: '#0f0f13',
