@@ -4,7 +4,7 @@ import { formatDurationHuman, calcProgress, getDisplayName } from '../utils/help
 import { BookOpen, Video, FileText, Clock, TrendingUp, Play } from 'lucide-react';
 
 export default function Dashboard() {
-  const { dashboardStats, recentActivity, loadDashboard, selectCourse, courses, openVideo } = useAppStore();
+  const { dashboardStats, recentActivity, recentPdfs, loadDashboard, selectCourse, courses, openVideo, openPdf } = useAppStore();
 
   useEffect(() => {
     loadDashboard();
@@ -113,28 +113,29 @@ export default function Dashboard() {
           )}
         </div>
 
-        {/* Course Overview */}
+        {/* Recent PDFs */}
         <div className="bg-sp-surface rounded-xl p-6 border border-sp-border">
           <h3 className="text-lg font-semibold text-sp-text mb-4 flex items-center gap-2">
-            <BookOpen size={18} />
-            Courses
+            <FileText size={18} />
+            Recent PDFs
           </h3>
-          {courses.length === 0 ? (
-            <p className="text-sp-text-secondary text-sm py-4 text-center">No courses added yet</p>
+          {recentPdfs.length === 0 ? (
+            <p className="text-sp-text-secondary text-sm py-4 text-center">No PDFs opened yet</p>
           ) : (
             <div className="space-y-3">
-              {courses.slice(0, 5).map((course) => {
+              {recentPdfs.slice(0, 5).map((pdf) => {
                 return (
                   <button
-                    key={course.id}
-                    onClick={() => selectCourse(course.id)}
+                    key={pdf.id}
+                    onClick={() => openPdf(pdf, pdf.course_id)}
                     className="w-full flex items-center gap-3 p-2 rounded-lg hover:bg-sp-surface-2 transition-colors text-left"
                   >
-                    <div className="w-8 h-8 rounded-lg bg-accent-main/20 text-accent-main flex items-center justify-center text-sm font-bold">
-                      {(course.custom_title || 'U')[0].toUpperCase()}
+                    <div className="w-8 h-8 rounded-lg bg-red-500/20 text-red-400 flex items-center justify-center shrink-0">
+                      <FileText size={14} />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <div className="text-sm text-sp-text truncate">{course.custom_title || 'Untitled'}</div>
+                      <div className="text-sm text-sp-text truncate hover:text-accent-main transition-colors">{getDisplayName(pdf)}</div>
+                      <div className="text-xs text-sp-text-secondary truncate">{pdf.course_title}</div>
                     </div>
                   </button>
                 );
@@ -146,3 +147,4 @@ export default function Dashboard() {
     </div>
   );
 }
+

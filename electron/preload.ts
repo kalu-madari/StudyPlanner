@@ -27,6 +27,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // Dashboard
   getDashboardStats: () => ipcRenderer.invoke('dashboard:getStats'),
   getRecentActivity: () => ipcRenderer.invoke('dashboard:getRecentActivity'),
+  getRecentPdfs: () => ipcRenderer.invoke('dashboard:getRecentPdfs'),
 
   // Reminders
   addReminder: (reminder: any) => ipcRenderer.invoke('reminder:add', reminder),
@@ -51,3 +52,4 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // File
   openExternal: (filePath: string) => ipcRenderer.invoke('file:openExternal', filePath),
 });
+

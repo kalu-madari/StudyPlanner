@@ -18,6 +18,7 @@ export interface ElectronAPI {
   getSiblingPdfs: (fileId: number) => Promise<FileEntry[]>;
   getDashboardStats: () => Promise<DashboardStats>;
   getRecentActivity: () => Promise<(FileEntry & { course_title: string })[]>;
+  getRecentPdfs: () => Promise<(FileEntry & { course_title: string })[]>;
   addReminder: (reminder: ReminderInput) => Promise<{ success: boolean; id: number }>;
   getAllReminders: () => Promise<Reminder[]>;
   deleteReminder: (id: number) => Promise<{ success: boolean }>;
@@ -155,3 +156,4 @@ export interface AppSettings {
   accent: AccentColor;
   textAccent: AccentColor;
 }
+

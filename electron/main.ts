@@ -242,6 +242,17 @@ class JsonDB {
     };
   }
 
+  getRecentPdfs() {
+    return this.data.fileEntries
+      .filter(f => f.file_type === 'pdf')
+      .sort((a, b) => b.id - a.id)
+      .slice(0, 10)
+      .map(f => {
+        const course = this.getCourse(f.course_id);
+        return { ...f, course_title: course?.custom_title || 'Unknown' };
+      });
+  }
+
   getRecentActivity() {
     return this.data.fileEntries
       .filter(f => f.file_type === 'video' && f.watched_seconds > 0)
@@ -453,6 +464,7 @@ function setupIPC() {
   ipcMain.handle('dashboard:getStats', async () => db.getDashboardStats());
 
   ipcMain.handle('dashboard:getRecentActivity', async () => db.getRecentActivity());
+  ipcMain.handle('dashboard:getRecentPdfs', async () => db.getRecentPdfs());
 
   ipcMain.handle('file:getVideoUrl', async (_event, filePath: string) => {
     return `file:///${filePath.replace(/\\/g, '/')}`;
@@ -781,3 +793,4 @@ app.whenReady().then(() => {
 
 app.on('window-all-closed', () => app.quit());
 app.on('activate', () => { if (mainWindow === null) createWindow(); });
+

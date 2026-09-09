@@ -52,6 +52,7 @@ interface AppState {
   // Dashboard
   dashboardStats: DashboardStats | null;
   recentActivity: (FileEntry & { course_title: string })[];
+  recentPdfs: (FileEntry & { course_title: string })[];
   loadDashboard: () => Promise<void>;
 
   // Settings
@@ -283,13 +284,15 @@ export const useAppStore = create<AppState>((set, get) => ({
   // Dashboard
   dashboardStats: null,
   recentActivity: [],
+  recentPdfs: [],
 
   loadDashboard: async () => {
-    const [stats, recent] = await Promise.all([
+    const [stats, recent, pdfs] = await Promise.all([
       window.electronAPI.getDashboardStats(),
-      window.electronAPI.getRecentActivity()
+      window.electronAPI.getRecentActivity(),
+      window.electronAPI.getRecentPdfs()
     ]);
-    set({ dashboardStats: stats, recentActivity: recent });
+    set({ dashboardStats: stats, recentActivity: recent, recentPdfs: pdfs });
   },
 
   // Settings
@@ -319,3 +322,4 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
   },
 }));
+
