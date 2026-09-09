@@ -457,11 +457,25 @@ export default function VideoPlayer() {
         {/* Controls Row */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <button onClick={() => skip(-10)} className="p-1.5 rounded-full hover:bg-white/10 text-white transition-colors"><SkipBack size={18} /></button>
+            <button onClick={() => skip(-30)} className="p-1.5 rounded-full hover:bg-white/10 text-white transition-colors flex items-center gap-1" title="Rewind 30s">
+              <SkipBack size={16} />
+              <span className="text-[10px] font-bold">30</span>
+            </button>
+            <button onClick={() => skip(-10)} className="p-1.5 rounded-full hover:bg-white/10 text-white transition-colors flex items-center gap-1" title="Rewind 10s">
+              <SkipBack size={18} />
+              <span className="text-[10px] font-bold">10</span>
+            </button>
             <button onClick={togglePlay} className="p-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors">
               {isPlaying ? <Pause size={20} /> : <Play size={20} />}
             </button>
-            <button onClick={() => skip(10)} className="p-1.5 rounded-full hover:bg-white/10 text-white transition-colors"><SkipForward size={18} /></button>
+            <button onClick={() => skip(10)} className="p-1.5 rounded-full hover:bg-white/10 text-white transition-colors flex items-center gap-1" title="Forward 10s">
+              <span className="text-[10px] font-bold">10</span>
+              <SkipForward size={18} />
+            </button>
+            <button onClick={() => skip(30)} className="p-1.5 rounded-full hover:bg-white/10 text-white transition-colors flex items-center gap-1" title="Forward 30s">
+              <span className="text-[10px] font-bold">30</span>
+              <SkipForward size={16} />
+            </button>
             <span className="text-white text-xs ml-2">{formatDuration(currentTime)} / {formatDuration(duration)}</span>
           </div>
 
