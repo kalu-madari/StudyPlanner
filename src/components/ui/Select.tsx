@@ -126,14 +126,14 @@ export function Select({ value, onChange, options, disabled, className, error, '
         onKeyDown={handleKeyDown}
         onClick={() => !disabled && setIsOpen(!isOpen)}
         className={cn(
-          "flex items-center justify-between w-full px-3 py-2 text-sm bg-background-primary border rounded-md cursor-pointer select-none outline-none transition-colors",
-          error ? "border-red-500" : "border-background-tertiary",
-          isOpen ? "ring-2 ring-accent-main border-accent-main" : "hover:border-text-tertiary focus:ring-2 focus:ring-accent-main focus:border-accent-main",
-          disabled ? "opacity-50 cursor-not-allowed bg-background-secondary" : ""
+          "flex items-center justify-between w-full px-3 py-2 text-sm bg-sp-bg border rounded-lg cursor-pointer select-none outline-none transition-colors text-sp-text",
+          error ? "border-red-500" : "border-sp-border",
+          isOpen ? "ring-2 ring-accent-main border-accent-main" : "hover:border-accent-main focus:ring-2 focus:ring-accent-main focus:border-accent-main",
+          disabled ? "opacity-50 cursor-not-allowed bg-sp-surface" : ""
         )}
       >
         <span className="truncate">{selectedOption?.label}</span>
-        <ChevronDown className={cn("w-4 h-4 ml-2 text-text-tertiary transition-transform", isOpen ? "rotate-180" : "")} />
+        <ChevronDown className={cn("w-4 h-4 ml-2 text-sp-text-secondary transition-transform", isOpen ? "rotate-180" : "")} />
       </div>
 
       {isOpen && (
@@ -141,7 +141,7 @@ export function Select({ value, onChange, options, disabled, className, error, '
           id="select-listbox"
           ref={listboxRef}
           role="listbox"
-          className="absolute z-50 w-full py-1 mt-1 overflow-auto text-sm bg-background-primary border border-background-tertiary rounded-md shadow-lg max-h-60"
+          className="absolute z-50 w-full py-1 mt-1 overflow-auto text-sm bg-sp-surface border border-sp-border rounded-lg shadow-lg max-h-60"
         >
           {options.map((option, index) => {
             const isSelected = option.value === value;
@@ -155,8 +155,8 @@ export function Select({ value, onChange, options, disabled, className, error, '
                 onClick={(e) => { e.stopPropagation(); handleOptionClick(option.value); }}
                 onMouseEnter={() => setHighlightedIndex(index)}
                 className={cn(
-                  "flex items-center justify-between px-3 py-2 cursor-pointer select-none",
-                  isHighlighted ? "bg-background-tertiary" : "",
+                  "flex items-center justify-between px-3 py-2 cursor-pointer select-none text-sp-text",
+                  isHighlighted ? "bg-sp-surface-2" : "",
                   isSelected && !isHighlighted ? "bg-accent-main/10 text-accent-main font-medium" : ""
                 )}
               >

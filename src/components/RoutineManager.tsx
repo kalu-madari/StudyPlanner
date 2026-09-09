@@ -3,6 +3,7 @@ import { useAppStore } from '../stores/appStore';
 import { CalendarClock, Plus, Trash2, Clock, FolderOpen, Play } from 'lucide-react';
 import { formatDuration } from '../utils/helpers';
 import type { FileEntry } from '../types';
+import { Select } from './ui/Select';
 
 export default function RoutineManager() {
   const { routines, todayTasks, deleteRoutine, addRoutine, courses, courseFiles, loadCourseFiles, openVideo, loadRoutines } = useAppStore();
@@ -85,10 +86,9 @@ export default function RoutineManager() {
           <label className="block text-sm text-sp-text-secondary mb-1">
             {i === 0 ? 'Start From Folder (Optional)' : `Sub-folder Level ${i}`}
           </label>
-          <select
+          <Select
             value={value}
-            onChange={(e) => {
-              const val = e.target.value;
+            onChange={(val) => {
               if (val === '') {
                 setPathSegments(pathSegments.slice(0, i));
               } else {
@@ -97,11 +97,11 @@ export default function RoutineManager() {
                 setPathSegments(newSegments);
               }
             }}
-            className="w-full bg-sp-bg border border-sp-border rounded-lg px-3 py-2 text-sp-text outline-none focus:border-accent-main"
-          >
-            <option value="">{i === 0 ? 'Entire Course' : 'Entire Folder'}</option>
-            {options.map(opt => <option key={opt} value={opt}>{opt}</option>)}
-          </select>
+            options={[
+              { value: '', label: i === 0 ? 'Entire Course' : 'Entire Folder' },
+              ...options.map(opt => ({ value: opt, label: opt }))
+            ]}
+          />
         </div>
       );
       
@@ -203,14 +203,14 @@ export default function RoutineManager() {
           <div className="grid grid-cols-2 gap-4 mb-4">
             <div>
               <label className="block text-sm text-sp-text-secondary mb-1">Course</label>
-              <select
-                value={selectedCourse}
-                onChange={(e) => setSelectedCourse(e.target.value ? Number(e.target.value) : '')}
-                className="w-full bg-sp-bg border border-sp-border rounded-lg px-3 py-2 text-sp-text outline-none focus:border-accent-main"
-              >
-                <option value="">Select a course...</option>
-                {courses.map(c => <option key={c.id} value={c.id}>{c.custom_title || 'Untitled'}</option>)}
-              </select>
+              <Select
+                value={selectedCourse.toString()}
+                onChange={(val) => setSelectedCourse(val ? Number(val) : '')}
+                options={[
+                  { value: '', label: 'Select a course...' },
+                  ...courses.map(c => ({ value: c.id.toString(), label: c.custom_title || 'Untitled' }))
+                ]}
+              />
             </div>
             {renderDropdowns()}
             <div>

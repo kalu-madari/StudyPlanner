@@ -6,6 +6,7 @@ import {
   X, AlertCircle
 } from 'lucide-react';
 import type { ReminderInput } from '../types';
+import { Select } from './ui/Select';
 
 export default function ReminderArea() {
   const { reminders, loadReminders, addReminder, deleteReminder, courses } = useAppStore();
@@ -137,15 +138,17 @@ export default function ReminderArea() {
                     <span className="text-sm text-sp-text">Recurring</span>
                   </label>
                   {formData.isRecurring && (
-                    <select
-                      value={formData.recurrenceInterval}
-                      onChange={(e) => setFormData({ ...formData, recurrenceInterval: e.target.value })}
-                      className="px-3 py-2 bg-sp-bg border border-sp-border rounded-lg text-sp-text text-sm focus:border-accent-main focus:outline-none"
-                    >
-                      <option value="hourly">Hourly</option>
-                      <option value="daily">Daily</option>
-                      <option value="weekly">Weekly</option>
-                    </select>
+                    <div className="w-32">
+                      <Select
+                        value={formData.recurrenceInterval}
+                        onChange={(val) => setFormData({ ...formData, recurrenceInterval: val })}
+                        options={[
+                          { value: 'hourly', label: 'Hourly' },
+                          { value: 'daily', label: 'Daily' },
+                          { value: 'weekly', label: 'Weekly' }
+                        ]}
+                      />
+                    </div>
                   )}
                 </div>
               </div>
