@@ -78,40 +78,40 @@ Explicitly excluded from this milestone to prevent scope creep.
 
 ## Traceability
 
-Populated during roadmap creation.
+Mapped 100% to 4 coarse MVP phases on 2026-12-27.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| PDFE-01 | Pending | Pending |
-| PDFE-02 | Pending | Pending |
-| PDFE-03 | Pending | Pending |
-| PDFE-04 | Pending | Pending |
-| PDFE-05 | Pending | Pending |
-| PDFE-06 | Pending | Pending |
-| PDFE-07 | Pending | Pending |
-| KNAV-01 | Pending | Pending |
-| KNAV-02 | Pending | Pending |
-| KNAV-03 | Pending | Pending |
-| KNAV-04 | Pending | Pending |
-| KNAV-05 | Pending | Pending |
-| KNAV-06 | Pending | Pending |
-| KNAV-07 | Pending | Pending |
-| VIEW-01 | Pending | Pending |
-| VIEW-02 | Pending | Pending |
-| VIEW-03 | Pending | Pending |
-| VIEW-04 | Pending | Pending |
-| VIEW-05 | Pending | Pending |
-| SRCH-01 | Pending | Pending |
-| SRCH-02 | Pending | Pending |
-| SRCH-03 | Pending | Pending |
-| SRCH-04 | Pending | Pending |
-| SRCH-05 | Pending | Pending |
+| PDFE-01 | Phase 1 | Pending |
+| PDFE-02 | Phase 1 | Pending |
+| PDFE-03 | Phase 1 | Pending |
+| PDFE-04 | Phase 1 | Pending |
+| PDFE-05 | Phase 1 | Pending |
+| PDFE-06 | Phase 1 | Pending |
+| PDFE-07 | Phase 1 | Pending |
+| KNAV-01 | Phase 2 | Pending |
+| KNAV-02 | Phase 2 | Pending |
+| KNAV-03 | Phase 2 | Pending |
+| KNAV-04 | Phase 2 | Pending |
+| KNAV-05 | Phase 2 | Pending |
+| KNAV-06 | Phase 2 | Pending |
+| KNAV-07 | Phase 2 | Pending |
+| VIEW-01 | Phase 3 | Pending |
+| VIEW-02 | Phase 3 | Pending |
+| VIEW-03 | Phase 3 | Pending |
+| VIEW-04 | Phase 3 | Pending |
+| VIEW-05 | Phase 3 | Pending |
+| SRCH-01 | Phase 4 | Pending |
+| SRCH-02 | Phase 4 | Pending |
+| SRCH-03 | Phase 4 | Pending |
+| SRCH-04 | Phase 4 | Pending |
+| SRCH-05 | Phase 4 | Pending |
 
 **Coverage:**
 - v1 requirements: 24 total
-- Mapped to phases: 0 (pending roadmap creation)
-- Unmapped: 24
+- Mapped to phases: 24
+- Unmapped: 0
 
 ---
 *Requirements defined: 2026-12-27*
-*Last updated: 2026-12-27 after initial definition*
+*Last updated: 2026-12-27 after roadmap creation*
