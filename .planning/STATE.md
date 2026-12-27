@@ -52,7 +52,6 @@ Progress: [█████░░░░░] 50%
 
 ### Pending Todos
 
-- **Phase 3 visual polish:** Remove/reduce dark `#323639` margin space surrounding white PDF pages (top/bottom/left/right) per user smoke-test feedback.
 - **Phase 4 verification (`PDFE-07`):** Manually verify text selection + `Ctrl+C` copy on a text-based PDF (Phase 1 smoke test PDF was scanned/image-only).
 
 ### Blockers/Concerns

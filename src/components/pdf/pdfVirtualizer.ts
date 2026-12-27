@@ -27,7 +27,7 @@ export function computeVirtualLayout(
 
   for (let i = 0; i < numPages; i++) {
     const size = pageSizes[i] ?? defaultSize;
-    const scaledHeight = Math.max(1, Math.round(size.height * scale));
+    const scaledHeight = Math.max(1, Math.floor(size.height * scale));
     topOffsets[i] = cursor;
     heights[i] = scaledHeight;
     cursor += scaledHeight + gap;

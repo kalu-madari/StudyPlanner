@@ -475,7 +475,7 @@ export default function StandalonePdfViewer() {
       </div>
 
       {/* PDF Viewer */}
-      <div className="flex-1 w-full min-h-0 overflow-hidden relative bg-[#323639]">
+      <div className="flex-1 w-full min-h-0 overflow-hidden relative bg-white">
         {loadError ? (
           <div className="absolute inset-0 flex items-center justify-center p-6">
             <div className="flex max-w-md flex-col items-center gap-3 rounded-xl border border-zinc-800 bg-zinc-900/90 p-6 text-center shadow-lg">
@@ -494,8 +494,8 @@ export default function StandalonePdfViewer() {
             </div>
           </div>
         ) : !pdfUrl ? (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-zinc-400">
-            <Loader2 className="h-6 w-6 animate-spin text-zinc-300" />
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-zinc-500">
+            <Loader2 className="h-6 w-6 animate-spin text-zinc-600" />
             <p className="text-xs font-medium">Loading PDF...</p>
           </div>
         ) : (

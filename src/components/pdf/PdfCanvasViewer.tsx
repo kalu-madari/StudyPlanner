@@ -12,8 +12,8 @@ import {
 import { PdfViewerErrorBoundary } from './PdfViewerErrorBoundary';
 
 const DEFAULT_PAGE_SIZE: PageSize = { width: 612, height: 792 };
-const PAGE_GAP = 8;
-const HORIZONTAL_PADDING = 8;
+const PAGE_GAP = 0;
+const HORIZONTAL_PADDING = 0;
 const OVERSCAN = 2;
 const DIMENSION_BATCH_SIZE = 12;
 
@@ -293,8 +293,8 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
   );
 
   const renderLoading = (
-    <div className="flex h-full min-h-[240px] w-full flex-col items-center justify-center gap-3 text-zinc-400">
-      <Loader2 className="h-6 w-6 animate-spin text-zinc-300" />
+    <div className="flex h-full min-h-[240px] w-full flex-col items-center justify-center gap-3 text-zinc-500">
+      <Loader2 className="h-6 w-6 animate-spin text-zinc-600" />
       <p className="text-xs font-medium">Loading PDF...</p>
     </div>
   );
@@ -325,7 +325,7 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
       <div
         ref={scrollContainerRef}
         onScroll={syncVisibleRange}
-        className="relative h-full w-full overflow-y-auto overflow-x-auto bg-[#323639] select-text"
+        className="relative h-full w-full overflow-y-auto overflow-x-auto bg-white select-text"
         style={{ scrollBehavior: 'auto' }}
       >
         <Document
@@ -337,7 +337,7 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
           loading={renderLoading}
           error={renderError}
           noData={
-            <div className="flex h-full min-h-[240px] flex-col items-center justify-center gap-2 text-zinc-400">
+            <div className="flex h-full min-h-[240px] flex-col items-center justify-center gap-2 text-zinc-500">
               <FileQuestion className="h-6 w-6" />
               <p className="text-xs">No PDF file selected.</p>
             </div>
@@ -345,7 +345,7 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
           className="w-full"
         >
           {isLoaded && numPages === 0 ? (
-            <div className="flex h-full min-h-[240px] flex-col items-center justify-center gap-2 text-zinc-400">
+            <div className="flex h-full min-h-[240px] flex-col items-center justify-center gap-2 text-zinc-500">
               <FileQuestion className="h-6 w-6" />
               <p className="text-xs">This PDF has no pages.</p>
             </div>
@@ -361,7 +361,7 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
               {visiblePageIndices.map((pageIndex) => {
                 const top = layout.topOffsets[pageIndex];
                 const height = layout.heights[pageIndex];
-                const pageWidth = Math.round(
+                const pageWidth = Math.floor(
                   (pageSizes[pageIndex] ?? defaultSize).width * effectiveScale,
                 );
                 return (
@@ -380,7 +380,7 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
                         className="select-text"
                         loading={
                           <div
-                            className="flex items-center justify-center bg-zinc-200/90 text-xs text-zinc-500"
+                            className="flex items-center justify-center bg-white text-xs text-zinc-400"
                             style={{ height: `${height}px`, width: `${pageWidth}px` }}
                           >
                             Page {pageIndex + 1}
