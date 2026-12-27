@@ -87,6 +87,7 @@ export default function VideoPlayer() {
   const progressRef = useRef<HTMLDivElement>(null);
   const controlsTimeoutRef = useRef<ReturnType<typeof setTimeout>>();
   const saveIntervalRef = useRef<ReturnType<typeof setInterval>>();
+  const lastPointerRef = useRef<{ x: number; y: number } | null>(null);
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -490,10 +491,24 @@ export default function VideoPlayer() {
     setIsFullscreen(result);
   };
 
-  const handleMouseMove = () => {
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const last = lastPointerRef.current;
+    if (last && last.x === e.clientX && last.y === e.clientY) return;
+    lastPointerRef.current = { x: e.clientX, y: e.clientY };
+
     setShowControls(true);
     if (controlsTimeoutRef.current) clearTimeout(controlsTimeoutRef.current);
     controlsTimeoutRef.current = setTimeout(() => { if (isPlaying) setShowControls(false); }, 3000);
+  };
+
+  const handleVideoClick = (e: React.MouseEvent<HTMLVideoElement>) => {
+    lastPointerRef.current = { x: e.clientX, y: e.clientY };
+    if (controlsTimeoutRef.current) clearTimeout(controlsTimeoutRef.current);
+    const next = !showControls;
+    setShowControls(next);
+    if (next && isPlaying) {
+      controlsTimeoutRef.current = setTimeout(() => { setShowControls(false); }, 3000);
+    }
   };
 
   const handleBack = async () => {
@@ -816,7 +831,7 @@ export default function VideoPlayer() {
         onEnded={handleEnded}
         onPlay={() => setIsPlaying(true)}
         onPause={() => setIsPlaying(false)}
-        onClick={togglePlay}
+        onClick={handleVideoClick}
         autoPlay
       />
 
