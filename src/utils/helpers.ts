@@ -130,3 +130,11 @@ export function formatDate(dateStr: string): string {
 export function getFileExt(filePath: string): string {
   return filePath.split('.').pop()?.toLowerCase() || '';
 }
+
+/**
+ * Get filename without directory path or final extension
+ */
+export function getBaseName(filePath: string): string {
+  const fileName = filePath.split(/[\\/]/).pop() || '';
+  return fileName.replace(/\.[^/.]+$/, '');
+}
