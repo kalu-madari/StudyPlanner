@@ -829,66 +829,69 @@ export default function VideoPlayer() {
     if (!activePdf || layoutMode === 'none') return null;
 
     if (layoutMode === 'popup') {
-      if (isPopupMinimized) {
-        return (
-          <div 
-            className="absolute z-50 flex items-center gap-2 bg-sp-surface border border-sp-border shadow-xl rounded-lg px-4 py-2 cursor-move hover:bg-sp-surface-2 transition-colors"
-            style={{ left: popupPos.x, top: popupPos.y }}
-            onMouseDown={handlePopupDragStart}
-            onDoubleClick={() => setIsPopupMinimized(false)}
-          >
-            <FileText size={16} className="text-accent-main" />
-            <span className="text-sm font-medium select-none truncate max-w-[150px]">{getDisplayName(activePdf)}</span>
-            <button
-              type="button"
-              onMouseDown={(e) => e.stopPropagation()}
-              onClick={(e) => { e.stopPropagation(); setIsPopupMinimized(false); }}
-              className="p-1 ml-2 rounded hover:bg-sp-bg cursor-pointer"
-              title="Restore PDF"
-            >
-              <Maximize size={14} />
-            </button>
-            <button
-              type="button"
-              onMouseDown={(e) => e.stopPropagation()}
-              onClick={(e) => { e.stopPropagation(); pdfViewerRef.current?.stopAllScrolling(); setLayoutMode('none'); setIsPopupMinimized(false); }}
-              className="p-1 rounded hover:bg-sp-bg text-sp-danger cursor-pointer"
-              title="Close PDF"
-            >
-              <X size={14} />
-            </button>
-          </div>
-        );
-      }
-
       return (
-        <div 
-          className="absolute z-40 rounded-xl overflow-hidden shadow-2xl border border-sp-border bg-sp-bg pdf-viewer-container"
-          style={{ 
-            left: popupPos.x, 
-            top: popupPos.y, 
-            width: popupSize.w, 
-            height: popupSize.h,
-            resize: 'both', 
-            minWidth: 300, 
-            minHeight: 200,
-            maxWidth: '90vw',
-            maxHeight: '90vh'
-          }}
-          onMouseUp={(e) => {
-            // Update size after resize via CSS resize handle
-            const el = e.currentTarget;
-            setPopupSize({ w: el.offsetWidth, h: el.offsetHeight });
-          }}
-        >
-          <PdfViewer 
-            ref={pdfViewerRef}
-            pdfEntry={activePdf} 
-            onClose={() => { pdfViewerRef.current?.stopAllScrolling(); setLayoutMode('none'); setIsPopupMinimized(false); }} 
-            onMinimize={() => { pdfViewerRef.current?.stopAllScrolling(); setIsPopupMinimized(true); }}
-            onDragStart={handlePopupDragStart}
-          />
-        </div>
+        <>
+          <div
+            className="absolute z-40 rounded-xl overflow-hidden shadow-2xl border border-sp-border bg-sp-bg pdf-viewer-container"
+            aria-hidden={isPopupMinimized || undefined}
+            style={{
+              display: isPopupMinimized ? 'none' : 'block',
+              left: popupPos.x,
+              top: popupPos.y,
+              width: popupSize.w,
+              height: popupSize.h,
+              resize: 'both',
+              minWidth: 300,
+              minHeight: 200,
+              maxWidth: '90vw',
+              maxHeight: '90vh'
+            }}
+            onMouseUp={(e) => {
+              if (isPopupMinimized) return;
+              // Update size after resize via CSS resize handle
+              const el = e.currentTarget;
+              setPopupSize({ w: el.offsetWidth, h: el.offsetHeight });
+            }}
+          >
+            <PdfViewer
+              ref={pdfViewerRef}
+              pdfEntry={activePdf}
+              onClose={() => { pdfViewerRef.current?.stopAllScrolling(); setLayoutMode('none'); setIsPopupMinimized(false); }}
+              onMinimize={() => { pdfViewerRef.current?.stopAllScrolling(); setIsPopupMinimized(true); }}
+              onDragStart={handlePopupDragStart}
+            />
+          </div>
+
+          {isPopupMinimized && (
+            <div
+              className="absolute z-50 flex items-center gap-2 bg-sp-surface border border-sp-border shadow-xl rounded-lg px-4 py-2 cursor-move hover:bg-sp-surface-2 transition-colors"
+              style={{ left: popupPos.x, top: popupPos.y }}
+              onMouseDown={handlePopupDragStart}
+              onDoubleClick={() => setIsPopupMinimized(false)}
+            >
+              <FileText size={16} className="text-accent-main" />
+              <span className="text-sm font-medium select-none truncate max-w-[150px]">{getDisplayName(activePdf)}</span>
+              <button
+                type="button"
+                onMouseDown={(e) => e.stopPropagation()}
+                onClick={(e) => { e.stopPropagation(); setIsPopupMinimized(false); }}
+                className="p-1 ml-2 rounded hover:bg-sp-bg cursor-pointer"
+                title="Restore PDF"
+              >
+                <Maximize size={14} />
+              </button>
+              <button
+                type="button"
+                onMouseDown={(e) => e.stopPropagation()}
+                onClick={(e) => { e.stopPropagation(); pdfViewerRef.current?.stopAllScrolling(); setLayoutMode('none'); setIsPopupMinimized(false); }}
+                className="p-1 rounded hover:bg-sp-bg text-sp-danger cursor-pointer"
+                title="Close PDF"
+              >
+                <X size={14} />
+              </button>
+            </div>
+          )}
+        </>
       );
     }
 

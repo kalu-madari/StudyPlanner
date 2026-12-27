@@ -62,6 +62,8 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
   const [isLoaded, setIsLoaded] = useState(false);
 
   const cancellationRef = useRef<{ cancelled: boolean }>({ cancelled: false });
+  const lastScrollTopRef = useRef(0);
+  const wasHiddenRef = useRef(false);
 
   const encodedUrl = useMemo(() => toPdfFileUrl(pdfUrl), [pdfUrl]);
   const fileProp = useMemo(() => (encodedUrl ? { url: encodedUrl } : null), [encodedUrl]);
@@ -71,18 +73,41 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
     const el = scrollContainerRef.current;
     if (!el) return;
 
+    let restoreFrame: number | null = null;
+
     const updateSize = () => {
+      const width = el.clientWidth;
+      const height = el.clientHeight;
+      if (width === 0 || height === 0) {
+        wasHiddenRef.current = true;
+        return;
+      }
+
+      if (wasHiddenRef.current) {
+        wasHiddenRef.current = false;
+        const savedScrollTop = lastScrollTopRef.current;
+        el.scrollTop = savedScrollTop;
+        if (restoreFrame !== null) cancelAnimationFrame(restoreFrame);
+        restoreFrame = requestAnimationFrame(() => {
+          restoreFrame = null;
+          if (scrollContainerRef.current && scrollContainerRef.current.clientHeight > 0) {
+            scrollContainerRef.current.scrollTop = savedScrollTop;
+          }
+        });
+      }
+
       setContainerSize((prev) =>
-        prev.width === el.clientWidth && prev.height === el.clientHeight
-          ? prev
-          : { width: el.clientWidth, height: el.clientHeight },
+        prev.width === width && prev.height === height ? prev : { width, height },
       );
     };
 
     updateSize();
     const observer = new ResizeObserver(updateSize);
     observer.observe(el);
-    return () => observer.disconnect();
+    return () => {
+      if (restoreFrame !== null) cancelAnimationFrame(restoreFrame);
+      observer.disconnect();
+    };
   }, []);
 
   const handleDocumentLoadSuccess = useCallback((pdf: PdfProxyLike) => {
@@ -178,7 +203,11 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
 
   const syncVisibleRange = useCallback(() => {
     const el = scrollContainerRef.current;
+    if (el && (el.clientWidth === 0 || el.clientHeight === 0)) return;
     const currentScrollTop = el ? el.scrollTop : 0;
+    if (el) {
+      lastScrollTopRef.current = currentScrollTop;
+    }
     const next = getVisiblePageRange(layout, currentScrollTop, containerSize.height, OVERSCAN);
     setVisibleRange((prev) =>
       prev.startIndex === next.startIndex && prev.endIndex === next.endIndex ? prev : next,
@@ -200,6 +229,7 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
     cancellationRef.current.cancelled = true;
     cancellationRef.current = { cancelled: false };
     stopAllScrolling();
+    lastScrollTopRef.current = 0;
     setNumPages(0);
     setDefaultSize(DEFAULT_PAGE_SIZE);
     setPageSizes([]);
