@@ -11,8 +11,8 @@ import {
 import { PdfViewerErrorBoundary } from './PdfViewerErrorBoundary';
 
 const DEFAULT_PAGE_SIZE: PageSize = { width: 612, height: 792 };
-const PAGE_GAP = 16;
-const HORIZONTAL_PADDING = 24;
+const PAGE_GAP = 8;
+const HORIZONTAL_PADDING = 8;
 const OVERSCAN = 2;
 const DIMENSION_BATCH_SIZE = 12;
 
@@ -248,7 +248,7 @@ export default function PdfCanvasViewer({
       <div
         ref={scrollContainerRef}
         onScroll={syncVisibleRange}
-        className="relative h-full w-full overflow-y-auto overflow-x-auto bg-[#1a1a1d] select-text"
+        className="relative h-full w-full overflow-y-auto overflow-x-auto bg-[#323639] select-text"
         style={{ scrollBehavior: 'auto' }}
       >
         <Document
@@ -293,7 +293,7 @@ export default function PdfCanvasViewer({
                     className="absolute left-0 right-0 flex justify-center select-text"
                     style={{ top: `${top}px`, height: `${height}px` }}
                   >
-                    <div className="bg-white shadow-lg select-text">
+                    <div className="bg-white leading-none select-text">
                       <Page
                         pageNumber={pageIndex + 1}
                         scale={effectiveScale}

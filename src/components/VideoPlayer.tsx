@@ -285,6 +285,7 @@ export default function VideoPlayer() {
   const openPdfInLayout = (pdf: FileEntry, mode: LayoutMode) => {
     setActivePdf(pdf);
     setLayoutMode(mode);
+    setIsPopupMinimized(false);
     setShowPdfSelector(false);
     setShowLayoutMenu(false);
   };
@@ -334,6 +335,7 @@ export default function VideoPlayer() {
     
     setActivePdf(primaryPdf || siblingPdfs[0]);
     setLayoutMode(mode);
+    setIsPopupMinimized(false);
   };
 
   // Keyboard
@@ -365,7 +367,7 @@ export default function VideoPlayer() {
       case 'm': toggleMute(); break;
       case 'f': handleToggleFullscreen(); break;
       case 'escape':
-        if (layoutMode !== 'none') { setLayoutMode('none'); }
+        if (layoutMode !== 'none') { setLayoutMode('none'); setIsPopupMinimized(false); }
         else { handleBack(); }
         break;
     }
@@ -493,7 +495,7 @@ export default function VideoPlayer() {
           {/* PDF Button */}
           <div className="relative flex items-center gap-2">
           {isPdfVisible && (
-            <button onClick={() => setLayoutMode('none')} className="flex items-center gap-1 px-2 py-1.5 rounded-lg bg-red-500/30 hover:bg-red-500/50 text-white transition-colors text-sm">
+            <button onClick={() => { setLayoutMode('none'); setIsPopupMinimized(false); }} className="flex items-center gap-1 px-2 py-1.5 rounded-lg bg-red-500/30 hover:bg-red-500/50 text-white transition-colors text-sm">
               <X size={14} />
               Close PDF
             </button>
@@ -621,7 +623,7 @@ export default function VideoPlayer() {
             <div className="flex items-center gap-1 group/vol">
               <button onClick={toggleMute} className="p-1.5 rounded-full hover:bg-white/10 text-white">{isMuted || volume === 0 ? <VolumeX size={18} /> : <Volume2 size={18} />}</button>
               <input type="range" min="0" max="1" step="0.05" value={isMuted ? 0 : volume} onChange={handleVolumeChange}
-                className="w-0 group-hover/vol:w-16 transition-all duration-200 accent-accent-main" />
+                className="w-0 opacity-0 pointer-events-none group-hover/vol:w-16 group-hover/vol:opacity-100 group-hover/vol:pointer-events-auto transition-all duration-200 accent-accent-main" />
             </div>
             {/* Fullscreen */}
             <button onClick={handleToggleFullscreen} className="p-1.5 rounded-full hover:bg-white/10 text-white">{isFullscreen ? <Minimize size={18} /> : <Maximize size={18} />}</button>
@@ -638,17 +640,29 @@ export default function VideoPlayer() {
       if (isPopupMinimized) {
         return (
           <div 
-            className="absolute z-50 flex items-center gap-2 bg-sp-surface border border-sp-border shadow-xl rounded-lg px-4 py-2 cursor-pointer hover:bg-sp-surface-2 transition-colors"
+            className="absolute z-50 flex items-center gap-2 bg-sp-surface border border-sp-border shadow-xl rounded-lg px-4 py-2 cursor-move hover:bg-sp-surface-2 transition-colors"
             style={{ left: popupPos.x, top: popupPos.y }}
             onMouseDown={handlePopupDragStart}
             onDoubleClick={() => setIsPopupMinimized(false)}
           >
             <FileText size={16} className="text-accent-main" />
-            <span className="text-sm font-medium select-none truncate max-w-[150px]">{activePdf.custom_title || 'PDF Document'}</span>
-            <button onClick={(e) => { e.stopPropagation(); setIsPopupMinimized(false); }} className="p-1 ml-2 rounded hover:bg-sp-bg">
+            <span className="text-sm font-medium select-none truncate max-w-[150px]">{getDisplayName(activePdf)}</span>
+            <button
+              type="button"
+              onMouseDown={(e) => e.stopPropagation()}
+              onClick={(e) => { e.stopPropagation(); setIsPopupMinimized(false); }}
+              className="p-1 ml-2 rounded hover:bg-sp-bg cursor-pointer"
+              title="Restore PDF"
+            >
               <Maximize size={14} />
             </button>
-            <button onClick={(e) => { e.stopPropagation(); setLayoutMode('none'); }} className="p-1 rounded hover:bg-sp-bg text-sp-danger">
+            <button
+              type="button"
+              onMouseDown={(e) => e.stopPropagation()}
+              onClick={(e) => { e.stopPropagation(); setLayoutMode('none'); setIsPopupMinimized(false); }}
+              className="p-1 rounded hover:bg-sp-bg text-sp-danger cursor-pointer"
+              title="Close PDF"
+            >
               <X size={14} />
             </button>
           </div>
@@ -677,7 +691,7 @@ export default function VideoPlayer() {
         >
           <PdfViewer 
             pdfEntry={activePdf} 
-            onClose={() => setLayoutMode('none')} 
+            onClose={() => { setLayoutMode('none'); setIsPopupMinimized(false); }} 
             onMinimize={() => setIsPopupMinimized(true)}
             onDragStart={handlePopupDragStart}
           />

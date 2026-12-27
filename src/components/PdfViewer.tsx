@@ -81,7 +81,7 @@ export default function PdfViewer({ pdfEntry, onClose, onMinimize, onDragStart, 
       </div>
 
       {/* Main Content */}
-      <div className="flex-1 min-h-0 overflow-hidden relative bg-[#1a1a1d]">
+      <div className="flex-1 min-h-0 overflow-hidden relative bg-[#323639]">
         {loadError ? (
           <div className="absolute inset-0 flex items-center justify-center p-6">
             <div className="flex max-w-md flex-col items-center gap-3 rounded-xl border border-zinc-800 bg-zinc-900/90 p-6 text-center shadow-lg">
