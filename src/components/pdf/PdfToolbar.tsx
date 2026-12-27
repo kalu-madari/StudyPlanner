@@ -77,23 +77,30 @@ const PdfToolbar = forwardRef<PdfToolbarHandle, PdfToolbarProps>(function PdfToo
   ref,
 ) {
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const zoomInputRef = useRef<HTMLInputElement | null>(null);
   const menuContainerRef = useRef<HTMLDivElement | null>(null);
   const menuTriggerRef = useRef<HTMLButtonElement | null>(null);
   const bookmarksContainerRef = useRef<HTMLDivElement | null>(null);
   const bookmarksTriggerRef = useRef<HTMLButtonElement | null>(null);
   const isEditingRef = useRef(false);
+  const isZoomEditingRef = useRef(false);
   const isMenuOpenRef = useRef(false);
   const isBookmarksOpenRef = useRef(false);
   const justFocusedRef = useRef(false);
+  const zoomJustFocusedRef = useRef(false);
   const listboxId = useId();
   const bookmarksPanelId = useId();
 
+  const zoomPercent = Math.round(effectiveScale * 100);
+  const zoomPercentRef = useLatestRef(zoomPercent);
   const formattedCurrentPage = currentPage > 0 ? String(currentPage) : '';
   const currentPageRef = useLatestRef(currentPage);
   const hasPages = numPages > 0;
   const isCurrentBookmarked = currentPage > 0 && bookmarks.some((b) => b.page === currentPage);
 
   const [isEditing, setIsEditing] = useState(false);
+  const [isZoomEditing, setIsZoomEditing] = useState(false);
+  const [zoomDraft, setZoomDraft] = useState(String(zoomPercent));
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isBookmarksOpen, setIsBookmarksOpen] = useState(false);
   const [newBookmarkLabel, setNewBookmarkLabel] = useState('');
@@ -111,6 +118,14 @@ const PdfToolbar = forwardRef<PdfToolbarHandle, PdfToolbarProps>(function PdfToo
           setIsEditing(false);
           setDraft(currentPageRef.current > 0 ? String(currentPageRef.current) : '');
           inputRef.current?.blur();
+          return true;
+        }
+        if (isZoomEditingRef.current || document.activeElement === zoomInputRef.current) {
+          isZoomEditingRef.current = false;
+          zoomJustFocusedRef.current = false;
+          setIsZoomEditing(false);
+          setZoomDraft(String(zoomPercentRef.current));
+          zoomInputRef.current?.blur();
           return true;
         }
         return false;
@@ -134,7 +149,7 @@ const PdfToolbar = forwardRef<PdfToolbarHandle, PdfToolbarProps>(function PdfToo
         return false;
       },
     }),
-    [currentPageRef],
+    [currentPageRef, zoomPercentRef],
   );
 
   // Sync draft with live scroll page when not editing
@@ -144,13 +159,24 @@ const PdfToolbar = forwardRef<PdfToolbarHandle, PdfToolbarProps>(function PdfToo
     }
   }, [currentPage]);
 
+  // Sync zoom draft with live scale when not editing
+  useEffect(() => {
+    if (!isZoomEditingRef.current) {
+      setZoomDraft(String(zoomPercent));
+    }
+  }, [zoomPercent]);
+
   // Reset transient editing/menu state on document switch or empty doc
   useEffect(() => {
     isEditingRef.current = false;
+    isZoomEditingRef.current = false;
     isMenuOpenRef.current = false;
     isBookmarksOpenRef.current = false;
     justFocusedRef.current = false;
+    zoomJustFocusedRef.current = false;
     setIsEditing(false);
+    setIsZoomEditing(false);
+    setZoomDraft(String(zoomPercentRef.current));
     setIsMenuOpen(false);
     setIsBookmarksOpen(false);
     setNewBookmarkLabel('');
@@ -160,7 +186,10 @@ const PdfToolbar = forwardRef<PdfToolbarHandle, PdfToolbarProps>(function PdfToo
     if (!hasPages && document.activeElement === inputRef.current) {
       inputRef.current?.blur();
     }
-  }, [documentKey, hasPages, currentPageRef]);
+    if (!hasPages && document.activeElement === zoomInputRef.current) {
+      zoomInputRef.current?.blur();
+    }
+  }, [documentKey, hasPages, currentPageRef, zoomPercentRef]);
 
   // Close zoom popover on outside mousedown
   useEffect(() => {
@@ -334,8 +363,74 @@ const PdfToolbar = forwardRef<PdfToolbarHandle, PdfToolbarProps>(function PdfToo
     setEditingBookmarkLabel('');
   };
 
+  const startZoomEdit = () => {
+    if (!hasPages) return;
+    if (isMenuOpenRef.current) closeMenu();
+    if (isBookmarksOpenRef.current) closeBookmarksMenu();
+    isZoomEditingRef.current = true;
+    zoomJustFocusedRef.current = true;
+    setZoomDraft(String(zoomPercent));
+    setIsZoomEditing(true);
+  };
+
+  const handleZoomInputFocus = (e: FocusEvent<HTMLInputElement>) => {
+    isZoomEditingRef.current = true;
+    zoomJustFocusedRef.current = true;
+    e.currentTarget.select();
+  };
+
+  const handleZoomInputMouseUp = (e: ReactMouseEvent<HTMLInputElement>) => {
+    if (zoomJustFocusedRef.current) {
+      zoomJustFocusedRef.current = false;
+      e.preventDefault();
+    }
+  };
+
+  const handleZoomInputBlur = () => {
+    if (!isZoomEditingRef.current) return;
+    isZoomEditingRef.current = false;
+    zoomJustFocusedRef.current = false;
+    setIsZoomEditing(false);
+    setZoomDraft(String(zoomPercentRef.current));
+  };
+
+  const handleZoomInputKeyDown = (e: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (e.nativeEvent.isComposing) return;
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      e.stopPropagation();
+      e.nativeEvent.stopPropagation();
+      const parsed = parseFloat(zoomDraft.replace(/%/g, '').trim());
+      isZoomEditingRef.current = false;
+      zoomJustFocusedRef.current = false;
+      setIsZoomEditing(false);
+      if (Number.isFinite(parsed) && parsed > 0) {
+        const clampedPct = Math.max(
+          Math.round(MIN_ZOOM * 100),
+          Math.min(Math.round(MAX_ZOOM * 100), parsed),
+        );
+        setZoomDraft(String(Math.round(clampedPct)));
+        onSelectZoom(clampedPct / 100);
+      } else {
+        setZoomDraft(String(zoomPercentRef.current));
+      }
+      zoomInputRef.current?.blur();
+      return;
+    }
+
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      e.nativeEvent.stopPropagation();
+      isZoomEditingRef.current = false;
+      zoomJustFocusedRef.current = false;
+      setIsZoomEditing(false);
+      setZoomDraft(String(zoomPercentRef.current));
+      zoomInputRef.current?.blur();
+    }
+  };
+
   const inputWidthCh = Math.max(2, String(Math.max(1, numPages)).length) + 1;
-  const zoomPercent = Math.round(effectiveScale * 100);
   const canZoomOut = hasPages && effectiveScale > MIN_ZOOM + ZOOM_MATCH_EPSILON;
   const canZoomIn = hasPages && effectiveScale < MAX_ZOOM - ZOOM_MATCH_EPSILON;
 
@@ -392,6 +487,34 @@ const PdfToolbar = forwardRef<PdfToolbarHandle, PdfToolbarProps>(function PdfToo
           onKeyDown={handleMenuKeyDown}
           className="relative flex items-center"
         >
+          {isZoomEditing && hasPages ? (
+            <input
+              ref={zoomInputRef}
+              type="text"
+              inputMode="decimal"
+              autoFocus
+              aria-label="Custom zoom percentage"
+              value={zoomDraft}
+              onChange={(e) => setZoomDraft(e.target.value.replace(/[^\d.]/g, ''))}
+              onFocus={handleZoomInputFocus}
+              onMouseUp={handleZoomInputMouseUp}
+              onBlur={handleZoomInputBlur}
+              onKeyDown={handleZoomInputKeyDown}
+              className="w-[42px] h-[24px] px-1 text-center text-xs tabular-nums rounded bg-sp-bg border border-accent-main text-sp-text focus:outline-none"
+            />
+          ) : (
+            <button
+              type="button"
+              onClick={startZoomEdit}
+              disabled={!hasPages}
+              aria-label="Edit zoom percentage"
+              title="Click to enter custom zoom (25%–400%)"
+              className="h-[24px] px-1 min-w-[36px] text-xs font-medium tabular-nums flex items-center justify-center rounded-l hover:bg-sp-surface-2 text-sp-text transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {zoomPercent}%
+            </button>
+          )}
+
           <button
             ref={menuTriggerRef}
             type="button"
@@ -402,9 +525,8 @@ const PdfToolbar = forwardRef<PdfToolbarHandle, PdfToolbarProps>(function PdfToo
             aria-controls={listboxId}
             aria-label="Zoom presets"
             title="Zoom presets (Ctrl+0 to reset)"
-            className="h-[24px] px-1 min-w-[40px] text-xs font-medium tabular-nums flex items-center justify-center gap-0.5 rounded hover:bg-sp-surface-2 text-sp-text transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="w-[16px] h-[24px] flex items-center justify-center rounded-r hover:bg-sp-surface-2 text-sp-text transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            <span>{zoomPercent}%</span>
             <ChevronDown size={11} className="shrink-0 opacity-75" />
           </button>
 
