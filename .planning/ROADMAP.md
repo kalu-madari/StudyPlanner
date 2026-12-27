@@ -103,7 +103,10 @@ Plans:
   3. All visible matches are softly highlighted and the active match is distinctly highlighted with zero HTML injection/mangling, no broken text layout, and no loss of active user text selection when stepping between matches (using the spike-chosen `CSS.highlights` API or query-memoized HTML-escaped `<mark>` renderer).
   4. Pressing `Escape` executes one strict layered dismissal at a time: (1) cancel page-jump edit → (2) close search bar & clear highlights → (3) close open dropdown/modal → (4) close PDF pane in `VideoPlayer` → (5) exit/back.
   5. Packaged Windows offline verification gate passes on `release/win-unpacked/Study Planner.exe` with network disconnected (airplane mode): real Web Worker confirmed, 200+ page textbook + concurrent 1080p video stress test smooth, Windows 125%–200% DPI scaling clean, special-char (`C# & 100%?.pdf`) + non-ASCII/CJK + scanned PDFs verified, full keyboard/Alt-Tab/`Escape`/fullscreen/Back-nav matrix green, and `npx tsc --noEmit` on `src` clean — with deferred `electron/main.ts` / packaging hardening logged for follow-up.
-**Plans:** TBD
+**Plans:** 2 plans
+Plans:
+- [ ] `04-01-PLAN.md` — Wave 1: `pdfSearch.ts` (`CSS.highlights` + literal batched search), `::highlight()` rules in `src/index.css`, floating `PdfSearchBar.tsx`, `PdfToolbar.tsx` Search icon, and `PdfCanvasViewer.tsx` integration with two-phase auto-scroll
+- [ ] `04-02-PLAN.md` — Wave 2: Full static/offline asset gates, `04-V2-HANDOFF.md`, `electron-builder --dir` rebuild, and blocking packaged Windows offline verification matrix (`SRCH-01..05` & `PDFE-07`)
 **UI hint**: yes
 
 *Research & Verification Gate Notes (target: 3 plans):*
@@ -119,7 +122,7 @@ Plans:
 | 1. Offline PDF Engine & Virtualized Core | 2/2 | Complete | 2026-12-27 |
 | 2. Unified Keyboard Router & Focus-Independent Smooth Scroll | 2/2 | Complete | 2026-12-27 |
 | 3. Reading Controls Toolbar (Zoom, Fit & Page Navigation) | 2/2 | Complete | 2026-12-27 |
-| 4. In-PDF Text Search & Packaged Windows Offline Verification | 0/TBD | Not started | - |
+| 4. In-PDF Text Search & Packaged Windows Offline Verification | 0/2 | Planned | - |
 
 ## Coverage Summary
 
