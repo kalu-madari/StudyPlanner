@@ -22,7 +22,7 @@ Replace Chromium's isolated `<iframe src="file:///...">` PDF viewer across stand
 - Integer phases (1, 2, 3, 4): Planned MVP milestone work.
 - Decimal phases (e.g., 2.1, 2.2): Urgent insertions created via `/gsd-phase --insert` if needed.
 
-- [ ] **Phase 1: Offline PDF Engine & Virtualized Core** - Pin `pdfjs-dist@4.8.69`, bundle offline worker/CMaps/fonts, replace `<iframe>` across standalone/split/popup via one virtualized `react-pdf` core with text selection and loading/error states, and prove real Web Worker execution inside packaged Windows `Study Planner.exe`.
+- [x] **Phase 1: Offline PDF Engine & Virtualized Core** - Pin `pdfjs-dist@4.8.69`, bundle offline worker/CMaps/fonts, replace `<iframe>` across standalone/split/popup via one virtualized `react-pdf` core with text selection and loading/error states, and prove real Web Worker execution inside packaged Windows `Study Planner.exe`.
 - [ ] **Phase 2: Unified Keyboard Router & Focus-Independent Smooth Scroll** - Deliver focus-independent smooth `ArrowUp`/`ArrowDown` scrolling (tap + hold acceleration), `PageUp`/`PageDown`/`Home`/`End`, split/popup volume conflict resolution (`Shift+Arrow`), input/modifier guards, `Ctrl+F` fullscreen fix, stale-closure/video-switch fixes, and fullscreen/Back-navigation safety.
 - [ ] **Phase 3: Reading Controls Toolbar (Zoom, Fit & Page Navigation)** - Add compact `300px`-ready reading controls for zoom (`25%–400%`, presets, keyboard zoom preventing Electron window zoom), Fit Width / Fit Page modes, focal-point scroll preservation, synced page indicator + jump-to-page input, resize debouncing, and safe popup drag/resize bounds.
 - [ ] **Phase 4: In-PDF Text Search & Packaged Windows Offline Verification** - Add docked `Ctrl+F` find bar with lazy cancellable literal search, match navigation/auto-scroll to unmounted pages, safe highlighting (`CSS.highlights` vs query-memoized escaped `<mark>` spike), strict 5-layer `Escape` stack, and the final packaged Windows offline verification & edge-case hardening gate.
@@ -40,7 +40,7 @@ Replace Chromium's isolated `<iframe src="file:///...">` PDF viewer across stand
   3. User smoothly scrolls large PDFs (100–500 pages) alongside concurrent HTML5 video playback without blank-pane stalls or runaway canvas memory (virtualized `<Page>` window using cached intrinsic dimensions, `±2` overscan, and `devicePixelRatio` capped at `2`).
   4. User sees clear loading, error, and empty/scanned-PDF states (wrapped in an error boundary) instead of a blank pane when a PDF is loading, missing, corrupted, or password-protected.
   5. User can select and copy text via `Ctrl+C` from rendered PDF pages in standalone, split, and popup modes (`TextLayer.css` imported, `VideoPlayer` root `select-none` overridden, `renderAnnotationLayer={false}`).
-**Plans:** TBD
+**Plans:** 2/2 complete (`01-01-PLAN.md`, `01-02-PLAN.md`)
 **UI hint**: yes
 
 *Research & Gate Notes (target: 2–3 plans):*
@@ -60,7 +60,7 @@ Replace Chromium's isolated `<iframe src="file:///...">` PDF viewer across stand
   3. When a visible PDF is open (split or non-minimized popup), plain `ArrowUp`/`ArrowDown` scroll the PDF while `Shift+ArrowUp`/`Shift+ArrowDown` adjust video volume (unmuting when raising above `0`); when no PDF is open or the popup PDF is minimized, plain `ArrowUp`/`ArrowDown` adjust video volume (and minimized popup shows the real PDF title instead of `'PDF Document'`).
   4. Typing in editable inputs (`<input>`, `<textarea>`, `<select>`, `[contenteditable]`, range sliders) never triggers single-key video or PDF shortcuts (fixing `VideoPopup`'s unguarded `window` listener), bare `Space` remains unbound in standalone PDF with no `VideoPopup`, `Ctrl+F` stops toggling fullscreen (invoking the search trigger stub wired in Phase 4), and single-key shortcuts always execute against fresh state without stale closures or `.pdf-viewer-container` focus traps.
   5. Switching between `StandalonePdfViewer` and `VideoPlayer` split view preserves fullscreen state instead of exiting fullscreen, switching videos cleanly resets companion PDF state while preserving `saveProgress` integrity, and Back navigation never lands on a blank player screen.
-**Plans:** TBD
+**Plans:** 2/2 complete (`01-01-PLAN.md`, `01-02-PLAN.md`)
 **UI hint**: yes
 
 *Implementation Notes (target: 2–3 plans):*
@@ -79,7 +79,7 @@ Replace Chromium's isolated `<iframe src="file:///...">` PDF viewer across stand
   3. User retains their reading focal point (same page and relative vertical position) across zoom changes, Fit Width/Fit Page toggles, and split/popup/window resizes.
   4. User sees the current page number synced with scroll position (clamped to `1` at top and `numPages` at bottom) and can click/type into a select-on-focus editable jump-to-page input (`3 / 42`) that jumps on `Enter` (clamped to `[1, numPages]`) and reverts on `Escape`/`blur`.
   5. Reading controls stay compact and usable down to the `300px` popup minimum width, and interacting with header buttons never triggers popup dragging (`stopPropagation()` on controls, safe viewport drag/resize bounds).
-**Plans:** TBD
+**Plans:** 2/2 complete (`01-01-PLAN.md`, `01-02-PLAN.md`)
 **UI hint**: yes
 
 *Implementation Notes (target: 2 plans):*
@@ -97,7 +97,7 @@ Replace Chromium's isolated `<iframe src="file:///...">` PDF viewer across stand
   3. All visible matches are softly highlighted and the active match is distinctly highlighted with zero HTML injection/mangling, no broken text layout, and no loss of active user text selection when stepping between matches (using the spike-chosen `CSS.highlights` API or query-memoized HTML-escaped `<mark>` renderer).
   4. Pressing `Escape` executes one strict layered dismissal at a time: (1) cancel page-jump edit → (2) close search bar & clear highlights → (3) close open dropdown/modal → (4) close PDF pane in `VideoPlayer` → (5) exit/back.
   5. Packaged Windows offline verification gate passes on `release/win-unpacked/Study Planner.exe` with network disconnected (airplane mode): real Web Worker confirmed, 200+ page textbook + concurrent 1080p video stress test smooth, Windows 125%–200% DPI scaling clean, special-char (`C# & 100%?.pdf`) + non-ASCII/CJK + scanned PDFs verified, full keyboard/Alt-Tab/`Escape`/fullscreen/Back-nav matrix green, and `npx tsc --noEmit` on `src` clean — with deferred `electron/main.ts` / packaging hardening logged for follow-up.
-**Plans:** TBD
+**Plans:** 2/2 complete (`01-01-PLAN.md`, `01-02-PLAN.md`)
 **UI hint**: yes
 
 *Research & Verification Gate Notes (target: 3 plans):*
@@ -110,7 +110,7 @@ Replace Chromium's isolated `<iframe src="file:///...">` PDF viewer across stand
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Offline PDF Engine & Virtualized Core | 0/TBD | Not started | - |
+| 1. Offline PDF Engine & Virtualized Core | 2/2 | Complete | 2026-12-27 |
 | 2. Unified Keyboard Router & Focus-Independent Smooth Scroll | 0/TBD | Not started | - |
 | 3. Reading Controls Toolbar (Zoom, Fit & Page Navigation) | 0/TBD | Not started | - |
 | 4. In-PDF Text Search & Packaged Windows Offline Verification | 0/TBD | Not started | - |

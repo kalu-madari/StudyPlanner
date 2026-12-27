@@ -5,16 +5,16 @@
 See: [.planning/PROJECT.md](.planning/PROJECT.md) (updated 2026-12-27)
 
 **Core value:** Pressing Up/Down arrow keys reliably and smoothly scrolls the active PDF anywhere a PDF is open (standalone, split, or popup) without requiring focus inside the PDF pane or accidentally hijacking video volume.
-**Current focus:** Phase 1 — Offline PDF Engine & Virtualized Core (ready to plan)
+**Current focus:** Phase 2 — Unified Keyboard Router & Focus-Independent Smooth Scroll (ready to plan)
 
 ## Current Position
 
-Phase: 1 of 4 (Offline PDF Engine & Virtualized Core)
+Phase: 2 of 4 (Unified Keyboard Router & Focus-Independent Smooth Scroll)
 Plan: 0 of TBD in current phase
 Status: Ready to plan
-Last activity: 2026-12-27 — Roadmap created (4 coarse MVP phases, 24/24 v1 requirements mapped)
+Last activity: 2026-12-27 — Phase 1 executed, verified offline in packaged `Study Planner.exe`, and closed (2/2 plans complete)
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [██░░░░░░░░] 25%
 
 ## Performance Metrics
 
@@ -27,7 +27,7 @@ Progress: [░░░░░░░░░░] 0%
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
-| 1. Offline PDF Engine & Virtualized Core | 0/TBD | - | - |
+| 1. Offline PDF Engine & Virtualized Core | 2/2 | - | - |
 | 2. Unified Keyboard Router & Focus-Independent Smooth Scroll | 0/TBD | - | - |
 | 3. Reading Controls Toolbar (Zoom, Fit & Page Navigation) | 0/TBD | - | - |
 | 4. In-PDF Text Search & Packaged Windows Offline Verification | 0/TBD | - | - |
@@ -50,18 +50,21 @@ Progress: [░░░░░░░░░░] 0%
 
 ### Pending Todos
 
-None yet.
+- **Phase 3 visual polish:** Remove/reduce dark `#323639` margin space surrounding white PDF pages (top/bottom/left/right) per user smoke-test feedback.
+- **Phase 4 verification (`PDFE-07`):** Manually verify text selection + `Ctrl+C` copy on a text-based PDF (Phase 1 smoke test PDF was scanned/image-only).
+- **Phase 2 optional UX:** Consider adding `±0.25x` playback speed shortcuts (`[` / `]`) per user question during Phase 1 smoke test.
 
 ### Blockers/Concerns
 
 - **Repo hygiene (MANDATORY):** Pre-existing uncommitted files must remain untouched (do not edit, revert, or stage): `electron/main.ts`, `electron/preload.ts`, `src/types/index.ts`, `src/components/Settings.tsx`, `app.json`, `eas.json`.
-- **Packaged Windows worker runtime (LOW confidence until Phase 1 smoke gate):** `.mjs` module worker inside `app.asar` under `file://` may trigger silent main-thread fake-worker fallback — must be verified directly in `release/win-unpacked/Study Planner.exe` inside Phase 1.
+- **Resolved — Packaged Windows worker runtime:** Verified offline in `release/win-unpacked/Study Planner.exe` during Phase 1 smoke test (zero DevTools console warnings / zero CDN requests / real Web Worker).
+- **Tooling note (`npm` on Node 26 / npm 11):** Direct `npm install` hung extracting `pdfjs-dist@4.8.69`; resolved cleanly via `npm pack` + `tar -xzf` + `npm install --package-lock-only`.
 - **Verification tooling:** No automated test runner exists in the repo; `tsconfig.node.json` has a known `TS6310` issue masking strict checks — run `npx tsc --noEmit` scoped appropriately on `src` plus manual/packaged checks.
 - **Deferred post-commit hardening (v2 / out of scope):** Custom privileged `sp-media://` HTTP `206` protocol (`webSecurity: true`), `will-navigate` / `setWindowOpenHandler`, `window:setFullscreen` IPC, `tsconfig.node.json` `TS6310` fix, and excluding unused native `canvas` binaries from installer output.
 
 ## Session Continuity
 
 Last session: 2026-12-27
-Stopped at: Roadmap, STATE.md, and REQUIREMENTS.md traceability initialized (no files committed)
+Stopped at: Phase 1 complete (`01-01`, `01-02`); ready for `/gsd-plan-phase 2`
 Resume file: None
-Next step: Run `/gsd-plan-phase 1` after roadmap approval.
+Next step: Run `/gsd-plan-phase 2`.
