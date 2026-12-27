@@ -30,6 +30,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getRecentPdfs: () => ipcRenderer.invoke('dashboard:getRecentPdfs'),
   loadSettings: () => ipcRenderer.invoke('settings:load'),
   saveSettings: (settings: object) => ipcRenderer.invoke('settings:save', settings),
+  resetApp: () => ipcRenderer.invoke('app:reset'),
 
   // Reminders
   addReminder: (reminder: any) => ipcRenderer.invoke('reminder:add', reminder),

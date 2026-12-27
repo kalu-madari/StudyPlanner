@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, dialog, Notification, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, dialog, Notification, shell, screen } from 'electron';
 import path from 'path';
 import fs from 'fs';
 import { execFile } from 'child_process';
@@ -395,6 +395,14 @@ function flattenNodes(nodes: FileNode[], courseId: number, parentPath: string | 
 // ─── IPC Handlers ────────────────────────────────────────────────────────────
 
 function setupIPC(settingsPath: string) {
+  ipcMain.handle('app:reset', async () => {
+    const dbPath = path.join(app.getPath('userData'), 'study-planner-data.json');
+    if (fs.existsSync(dbPath)) fs.unlinkSync(dbPath);
+    if (fs.existsSync(settingsPath)) fs.unlinkSync(settingsPath);
+    app.relaunch();
+    app.exit(0);
+  });
+
   // ─── Settings Handlers ───────────────────────────────────────────────────────
   ipcMain.handle('settings:load', async () => {
     try {
@@ -767,11 +775,17 @@ function startReminderChecker() {
 // ─── Window Creation ─────────────────────────────────────────────────────────
 
 function createWindow() {
+  const { workAreaSize } = screen.getPrimaryDisplay();
+  const minWidth = Math.min(640, workAreaSize.width);
+  const minHeight = Math.min(500, workAreaSize.height);
+  const width = Math.min(1400, workAreaSize.width);
+  const height = Math.min(900, workAreaSize.height);
+
   mainWindow = new BrowserWindow({
-    width: 1400,
-    height: 900,
-    minWidth: 1000,
-    minHeight: 700,
+    width,
+    height,
+    minWidth,
+    minHeight,
     backgroundColor: '#0f0f13',
     icon: path.join(__dirname, '../build/icon.ico'),
     titleBarStyle: 'hidden',

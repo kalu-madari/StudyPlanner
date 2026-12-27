@@ -1,7 +1,7 @@
 import { useAppStore } from '../stores/appStore';
 import type { ThemeType, AccentColor } from '../types';
 import { Select } from './ui/Select';
-import { Check } from 'lucide-react';
+import { Check, Trash2 } from 'lucide-react';
 
 const accents: { id: AccentColor; color: string; label: string }[] = [
   { id: 'neutral', color: 'bg-slate-500', label: 'Neutral' },
@@ -91,6 +91,27 @@ export default function Settings() {
                   )}
                 </button>
               ))}
+            </div>
+          </div>
+
+          <div className="pt-8 mt-8 border-t border-background-tertiary">
+            <h3 className="text-lg font-bold text-red-500 mb-2">Danger Zone</h3>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 py-4">
+              <div>
+                <label className="text-sm font-medium text-text-primary block">Factory Reset</label>
+                <span className="text-xs text-text-tertiary">Delete all courses, progress, reminders, and reset settings to default. This action cannot be undone.</span>
+              </div>
+              <button
+                onClick={async () => {
+                  if (window.confirm('Are you absolutely sure you want to reset the app? This will permanently delete ALL data and restart the app.')) {
+                    await window.electronAPI.resetApp();
+                  }
+                }}
+                className="flex items-center gap-2 px-4 py-2 bg-red-500/10 text-red-500 hover:bg-red-500/20 hover:text-red-400 rounded-lg transition-colors border border-red-500/20 shrink-0"
+              >
+                <Trash2 size={16} />
+                <span className="text-sm font-medium">Reset Data</span>
+              </button>
             </div>
           </div>
         </div>

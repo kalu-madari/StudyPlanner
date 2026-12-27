@@ -21,6 +21,7 @@ export interface ElectronAPI {
   getRecentPdfs: () => Promise<(FileEntry & { course_title: string })[]>;
   loadSettings: () => Promise<{ theme: string; accent: string; textAccent: string } | null>;
   saveSettings: (settings: object) => Promise<{ success: boolean }>;
+  resetApp: () => Promise<void>;
   addReminder: (reminder: ReminderInput) => Promise<{ success: boolean; id: number }>;
   getAllReminders: () => Promise<Reminder[]>;
   deleteReminder: (id: number) => Promise<{ success: boolean }>;
