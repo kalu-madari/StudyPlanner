@@ -24,7 +24,7 @@ Replace Chromium's isolated `<iframe src="file:///...">` PDF viewer across stand
 
 - [x] **Phase 1: Offline PDF Engine & Virtualized Core** - Pin `pdfjs-dist@4.8.69`, bundle offline worker/CMaps/fonts, replace `<iframe>` across standalone/split/popup via one virtualized `react-pdf` core with text selection and loading/error states, and prove real Web Worker execution inside packaged Windows `Study Planner.exe`.
 - [x] **Phase 2: Unified Keyboard Router & Focus-Independent Smooth Scroll** - Deliver focus-independent smooth `ArrowUp`/`ArrowDown` scrolling (tap + hold acceleration), `PageUp`/`PageDown`/`Home`/`End`, split/popup volume conflict resolution (`Shift+Arrow`), input/modifier guards, `Ctrl+F` fullscreen fix, stale-closure/video-switch fixes, and fullscreen/Back-navigation safety.
-- [ ] **Phase 3: Reading Controls Toolbar (Zoom, Fit & Page Navigation)** - Add compact `300px`-ready reading controls for zoom (`25%–400%`, presets, keyboard zoom preventing Electron window zoom), Fit Width / Fit Page modes, focal-point scroll preservation, synced page indicator + jump-to-page input, resize debouncing, and safe popup drag/resize bounds.
+- [x] **Phase 3: Reading Controls Toolbar (Zoom, Fit & Page Navigation)** - Add compact `300px`-ready reading controls for zoom (`25%–400%`, presets, keyboard zoom preventing Electron window zoom), Fit Width / Fit Page modes, focal-point scroll preservation, synced page indicator + jump-to-page input, resize debouncing, and safe popup drag/resize bounds.
 - [ ] **Phase 4: In-PDF Text Search & Packaged Windows Offline Verification** - Add docked `Ctrl+F` find bar with lazy cancellable literal search, match navigation/auto-scroll to unmounted pages, safe highlighting (`CSS.highlights` vs query-memoized escaped `<mark>` spike), strict 5-layer `Escape` stack, and the final packaged Windows offline verification & edge-case hardening gate.
 
 ## Phase Details
@@ -82,10 +82,10 @@ Plans:
   3. User retains their reading focal point (same page and relative vertical position) across zoom changes, Fit Width/Fit Page toggles, and split/popup/window resizes.
   4. User sees the current page number synced with scroll position (clamped to `1` at top and `numPages` at bottom) and can click/type into a select-on-focus editable jump-to-page input (`3 / 42`) that jumps on `Enter` (clamped to `[1, numPages]`) and reverts on `Escape`/`blur`.
   5. Reading controls stay compact and usable down to the `300px` popup minimum width, and interacting with header buttons never triggers popup dragging (`stopPropagation()` on controls, safe viewport drag/resize bounds).
-**Plans:** 2 plans (`03-01-PLAN.md`, `03-02-PLAN.md`)
+**Plans:** 2/2 complete (`03-01-PLAN.md`, `03-02-PLAN.md`)
 Plans:
-- [ ] `03-01-PLAN.md` — Wave 1: Pure zoom/anchor/page-sync math, `PdfToolbar.tsx`, `PdfCanvasViewer.tsx` core (zoom, fit, focal anchoring, `100ms` debounced `ResizeObserver`, `scrollbarGutter: 'stable'`), and keyboard zoom helpers in `src/utils/keyboard.ts`
-- [ ] `03-02-PLAN.md` — Wave 2: Wire keyboard zoom & Layer 1/3 `Escape` in `VideoPlayer.tsx` / `StandalonePdfViewer.tsx`, `PdfViewer.tsx` hygiene, clamped corner popup resize handle, packaged rebuild, and blocking human smoke test (incl. Assumption A1)
+- [x] `03-01-PLAN.md` — Wave 1: Pure zoom/anchor/page-sync math, `PdfToolbar.tsx`, `PdfCanvasViewer.tsx` core (zoom, fit, focal anchoring, `100ms` debounced `ResizeObserver`, `scrollbarGutter: 'stable'`), and keyboard zoom helpers in `src/utils/keyboard.ts`
+- [x] `03-02-PLAN.md` — Wave 2: Wire keyboard zoom & Layer 1/3 `Escape` in `VideoPlayer.tsx` / `StandalonePdfViewer.tsx`, `PdfViewer.tsx` hygiene, clamped corner popup resize handle, packaged rebuild, and blocking human smoke test (Assumption A1 PASSED: PDF-only zoom)
 **UI hint**: yes
 
 *Implementation Notes (target: 2 plans):*
@@ -118,7 +118,7 @@ Plans:
 |-------|----------------|--------|-----------|
 | 1. Offline PDF Engine & Virtualized Core | 2/2 | Complete | 2026-12-27 |
 | 2. Unified Keyboard Router & Focus-Independent Smooth Scroll | 2/2 | Complete | 2026-12-27 |
-| 3. Reading Controls Toolbar (Zoom, Fit & Page Navigation) | 0/2 | Planned | - |
+| 3. Reading Controls Toolbar (Zoom, Fit & Page Navigation) | 2/2 | Complete | 2026-12-27 |
 | 4. In-PDF Text Search & Packaged Windows Offline Verification | 0/TBD | Not started | - |
 
 ## Coverage Summary

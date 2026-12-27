@@ -5,16 +5,16 @@
 See: [.planning/PROJECT.md](.planning/PROJECT.md) (updated 2026-12-27)
 
 **Core value:** Pressing Up/Down arrow keys reliably and smoothly scrolls the active PDF anywhere a PDF is open (standalone, split, or popup) without requiring focus inside the PDF pane or accidentally hijacking video volume.
-**Current focus:** Phase 3 — Reading Controls Toolbar (Zoom, Fit & Page Navigation) (ready to plan)
+**Current focus:** Phase 4 — In-PDF Text Search & Packaged Windows Offline Verification (ready to plan)
 
 ## Current Position
 
-Phase: 3 of 4 (Reading Controls Toolbar (Zoom, Fit & Page Navigation))
+Phase: 4 of 4 (In-PDF Text Search & Packaged Windows Offline Verification)
 Plan: 0 of TBD in current phase
 Status: Ready to plan
-Last activity: 2026-12-27 — Phase 2 executed, approved in packaged `Study Planner.exe`, and closed (2/2 plans complete)
+Last activity: 2026-12-27 — Phase 3 executed, approved in packaged `Study Planner.exe` (Assumption A1 passed: PDF-only zoom), and closed (2/2 plans complete)
 
-Progress: [█████░░░░░] 50%
+Progress: [████████░░] 75%
 
 ## Performance Metrics
 
@@ -29,7 +29,7 @@ Progress: [█████░░░░░] 50%
 |-------|-------|-------|----------|
 | 1. Offline PDF Engine & Virtualized Core | 2/2 | - | - |
 | 2. Unified Keyboard Router & Focus-Independent Smooth Scroll | 2/2 | - | - |
-| 3. Reading Controls Toolbar (Zoom, Fit & Page Navigation) | 0/TBD | - | - |
+| 3. Reading Controls Toolbar (Zoom, Fit & Page Navigation) | 2/2 | - | - |
 | 4. In-PDF Text Search & Packaged Windows Offline Verification | 0/TBD | - | - |
 
 ## Accumulated Context
@@ -43,6 +43,8 @@ Progress: [█████░░░░░] 50%
 - [Init 2026-12-27] **Security / renderer scope:** Keep `renderAnnotationLayer={false}` in v1; use renderer-side safe `file:///` encoding (`pdfFileUrl.ts`); leave `electron/main.ts` and unrelated working-tree files completely untouched.
 - [Phase 2 2026-12-27] **Playback speed shortcuts:** `[` / `]` adjust playback speed by `±0.25x` (clamped `[0.5, 2.0]`), preserved and re-applied in `handleLoadedMetadata` across video switches.
 - [Phase 2 2026-12-27] **Minimized popup persistence:** Popup `<PdfViewer />` remains mounted with `display: none` while minimized; `PdfCanvasViewer` ignores `0x0` resize/scroll collapses and restores saved `scrollTop` on show.
+- [Phase 3 2026-12-27] **Edge-to-edge white PDF rendering:** `PAGE_GAP = 0`, `HORIZONTAL_PADDING = 0`, `bg-white`, `Math.floor` height/width alignment, and `scrollbarGutter: 'stable'` (transparent track) across all PDF surfaces.
+- [Phase 3 2026-12-27] **Assumption A1 resolved:** Electron `33.4.11` default menu zoom accelerators (`Ctrl+=`/`Ctrl+-`/`Ctrl+0`) are cleanly suppressed by renderer `e.preventDefault()` — PDF zooms independently without zooming the full app UI (no `electron/main.ts` menu change needed).
 - [Init 2026-12-27] **Search highlighting:** Defer exact implementation choice (`CSS.highlights` vs query-memoized HTML-escaped `customTextRenderer` `<mark>`) to Phase 4 upfront spike; never use unescaped `innerHTML`, JSX return values, or callbacks depending on `activeMatchIndex`.
 
 ### Research & Spike Flags
@@ -65,6 +67,6 @@ Progress: [█████░░░░░] 50%
 ## Session Continuity
 
 Last session: 2026-12-27
-Stopped at: Phase 2 complete (`02-01`, `02-02`); ready for `/gsd-plan-phase 3`
+Stopped at: Phase 3 complete (`03-01`, `03-02`); ready for `/gsd-plan-phase 4`
 Resume file: None
-Next step: Run `/gsd-plan-phase 3`.
+Next step: Run `/gsd-plan-phase 4`.
