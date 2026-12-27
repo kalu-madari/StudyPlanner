@@ -5,16 +5,16 @@
 See: [.planning/PROJECT.md](.planning/PROJECT.md) (updated 2026-12-27)
 
 **Core value:** Pressing Up/Down arrow keys reliably and smoothly scrolls the active PDF anywhere a PDF is open (standalone, split, or popup) without requiring focus inside the PDF pane or accidentally hijacking video volume.
-**Current focus:** Phase 4 — In-PDF Text Search & Packaged Windows Offline Verification (ready to plan)
+**Current focus:** Milestone complete — Offline Embedded PDF Viewer (`4/4` phases, `8/8` plans, `24/24` v1 requirements verified)
 
 ## Current Position
 
-Phase: 4 of 4 (In-PDF Text Search & Packaged Windows Offline Verification)
-Plan: 0 of TBD in current phase
-Status: Ready to plan
-Last activity: 2026-12-27 — Phase 3 executed, approved in packaged `Study Planner.exe` (Assumption A1 passed: PDF-only zoom), and closed (2/2 plans complete)
+Phase: 4 of 4 (In-PDF Text Search & Packaged Windows Offline Verification) — COMPLETE
+Plan: 2 of 2 in current phase
+Status: Milestone Complete
+Last activity: 2026-12-27 — Phase 4 executed, approved offline in packaged `Study Planner.exe` (Assumption A1 `::highlight()` + `PDFE-07` passed), milestone closed
 
-Progress: [████████░░] 75%
+Progress: [██████████] 100%
 
 ## Performance Metrics
 
@@ -30,7 +30,7 @@ Progress: [████████░░] 75%
 | 1. Offline PDF Engine & Virtualized Core | 2/2 | - | - |
 | 2. Unified Keyboard Router & Focus-Independent Smooth Scroll | 2/2 | - | - |
 | 3. Reading Controls Toolbar (Zoom, Fit & Page Navigation) | 2/2 | - | - |
-| 4. In-PDF Text Search & Packaged Windows Offline Verification | 0/TBD | - | - |
+| 4. In-PDF Text Search & Packaged Windows Offline Verification | 2/2 | - | - |
 
 ## Accumulated Context
 
@@ -45,6 +45,7 @@ Progress: [████████░░] 75%
 - [Phase 2 2026-12-27] **Minimized popup persistence:** Popup `<PdfViewer />` remains mounted with `display: none` while minimized; `PdfCanvasViewer` ignores `0x0` resize/scroll collapses and restores saved `scrollTop` on show.
 - [Phase 3 2026-12-27] **Edge-to-edge white PDF rendering:** `PAGE_GAP = 0`, `HORIZONTAL_PADDING = 0`, `bg-white`, `Math.floor` height/width alignment, and `scrollbarGutter: 'stable'` (transparent track) across all PDF surfaces.
 - [Phase 3 2026-12-27] **Assumption A1 resolved:** Electron `33.4.11` default menu zoom accelerators (`Ctrl+=`/`Ctrl+-`/`Ctrl+0`) are cleanly suppressed by renderer `e.preventDefault()` — PDF zooms independently without zooming the full app UI (no `electron/main.ts` menu change needed).
+- [Phase 4 2026-12-27] **Search highlighting winner (`CSS.highlights`):** Chromium 130 `CSS.highlights` (`Highlight` + `Range`, `Symbol`-keyed registry, `::highlight()` omitting `color`) verified live in packaged `Study Planner.exe` — zero ghost text, zero `innerHTML`, zero text-layer teardown, full selection preservation.
 - [Init 2026-12-27] **Search highlighting:** Defer exact implementation choice (`CSS.highlights` vs query-memoized HTML-escaped `customTextRenderer` `<mark>`) to Phase 4 upfront spike; never use unescaped `innerHTML`, JSX return values, or callbacks depending on `activeMatchIndex`.
 
 ### Research & Spike Flags
@@ -54,7 +55,7 @@ Progress: [████████░░] 75%
 
 ### Pending Todos
 
-- **Phase 4 verification (`PDFE-07`):** Manually verify text selection + `Ctrl+C` copy on a text-based PDF (Phase 1 smoke test PDF was scanned/image-only).
+None — all v1 milestone requirements and carry-forwards verified (`PDFE-07` passed in Phase 4 offline check). Deferred v2 items live in `.planning/phases/04-in-pdf-text-search-packaged-windows-offline-verification/04-V2-HANDOFF.md`.
 
 ### Blockers/Concerns
 
@@ -67,6 +68,6 @@ Progress: [████████░░] 75%
 ## Session Continuity
 
 Last session: 2026-12-27
-Stopped at: Phase 3 complete (`03-01`, `03-02`); ready for `/gsd-plan-phase 4`
+Stopped at: Milestone complete (`01-01`..`04-02`, all 4 phases verified offline in packaged `Study Planner.exe`)
 Resume file: None
-Next step: Run `/gsd-plan-phase 4`.
+Next step: Run `/gsd-complete-milestone` to archive the milestone, or start v2 follow-ups from `04-V2-HANDOFF.md` after committing pre-existing Factory Reset edits.

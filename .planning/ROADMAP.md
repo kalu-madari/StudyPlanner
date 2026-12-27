@@ -25,7 +25,7 @@ Replace Chromium's isolated `<iframe src="file:///...">` PDF viewer across stand
 - [x] **Phase 1: Offline PDF Engine & Virtualized Core** - Pin `pdfjs-dist@4.8.69`, bundle offline worker/CMaps/fonts, replace `<iframe>` across standalone/split/popup via one virtualized `react-pdf` core with text selection and loading/error states, and prove real Web Worker execution inside packaged Windows `Study Planner.exe`.
 - [x] **Phase 2: Unified Keyboard Router & Focus-Independent Smooth Scroll** - Deliver focus-independent smooth `ArrowUp`/`ArrowDown` scrolling (tap + hold acceleration), `PageUp`/`PageDown`/`Home`/`End`, split/popup volume conflict resolution (`Shift+Arrow`), input/modifier guards, `Ctrl+F` fullscreen fix, stale-closure/video-switch fixes, and fullscreen/Back-navigation safety.
 - [x] **Phase 3: Reading Controls Toolbar (Zoom, Fit & Page Navigation)** - Add compact `300px`-ready reading controls for zoom (`25%–400%`, presets, keyboard zoom preventing Electron window zoom), Fit Width / Fit Page modes, focal-point scroll preservation, synced page indicator + jump-to-page input, resize debouncing, and safe popup drag/resize bounds.
-- [ ] **Phase 4: In-PDF Text Search & Packaged Windows Offline Verification** - Add docked `Ctrl+F` find bar with lazy cancellable literal search, match navigation/auto-scroll to unmounted pages, safe highlighting (`CSS.highlights` vs query-memoized escaped `<mark>` spike), strict 5-layer `Escape` stack, and the final packaged Windows offline verification & edge-case hardening gate.
+- [x] **Phase 4: In-PDF Text Search & Packaged Windows Offline Verification** - Add docked `Ctrl+F` find bar with lazy cancellable literal search, match navigation/auto-scroll to unmounted pages, safe highlighting (`CSS.highlights` vs query-memoized escaped `<mark>` spike), strict 5-layer `Escape` stack, and the final packaged Windows offline verification & edge-case hardening gate.
 
 ## Phase Details
 
@@ -103,10 +103,10 @@ Plans:
   3. All visible matches are softly highlighted and the active match is distinctly highlighted with zero HTML injection/mangling, no broken text layout, and no loss of active user text selection when stepping between matches (using the spike-chosen `CSS.highlights` API or query-memoized HTML-escaped `<mark>` renderer).
   4. Pressing `Escape` executes one strict layered dismissal at a time: (1) cancel page-jump edit → (2) close search bar & clear highlights → (3) close open dropdown/modal → (4) close PDF pane in `VideoPlayer` → (5) exit/back.
   5. Packaged Windows offline verification gate passes on `release/win-unpacked/Study Planner.exe` with network disconnected (airplane mode): real Web Worker confirmed, 200+ page textbook + concurrent 1080p video stress test smooth, Windows 125%–200% DPI scaling clean, special-char (`C# & 100%?.pdf`) + non-ASCII/CJK + scanned PDFs verified, full keyboard/Alt-Tab/`Escape`/fullscreen/Back-nav matrix green, and `npx tsc --noEmit` on `src` clean — with deferred `electron/main.ts` / packaging hardening logged for follow-up.
-**Plans:** 2 plans
+**Plans:** 2/2 complete (`04-01-PLAN.md`, `04-02-PLAN.md`)
 Plans:
-- [ ] `04-01-PLAN.md` — Wave 1: `pdfSearch.ts` (`CSS.highlights` + literal batched search), `::highlight()` rules in `src/index.css`, floating `PdfSearchBar.tsx`, `PdfToolbar.tsx` Search icon, and `PdfCanvasViewer.tsx` integration with two-phase auto-scroll
-- [ ] `04-02-PLAN.md` — Wave 2: Full static/offline asset gates, `04-V2-HANDOFF.md`, `electron-builder --dir` rebuild, and blocking packaged Windows offline verification matrix (`SRCH-01..05` & `PDFE-07`)
+- [x] `04-01-PLAN.md` — Wave 1: `pdfSearch.ts` (`CSS.highlights` + literal batched search), `::highlight()` rules in `src/index.css`, floating `PdfSearchBar.tsx`, `PdfToolbar.tsx` Search icon, and `PdfCanvasViewer.tsx` integration with two-phase auto-scroll
+- [x] `04-02-PLAN.md` — Wave 2: Full static/offline asset gates, `04-V2-HANDOFF.md`, `electron-builder --dir` rebuild, and blocking packaged Windows offline verification matrix (`SRCH-01..05` & `PDFE-07`) — approved
 **UI hint**: yes
 
 *Research & Verification Gate Notes (target: 3 plans):*
@@ -122,7 +122,7 @@ Plans:
 | 1. Offline PDF Engine & Virtualized Core | 2/2 | Complete | 2026-12-27 |
 | 2. Unified Keyboard Router & Focus-Independent Smooth Scroll | 2/2 | Complete | 2026-12-27 |
 | 3. Reading Controls Toolbar (Zoom, Fit & Page Navigation) | 2/2 | Complete | 2026-12-27 |
-| 4. In-PDF Text Search & Packaged Windows Offline Verification | 0/2 | Planned | - |
+| 4. In-PDF Text Search & Packaged Windows Offline Verification | 2/2 | Complete | 2026-12-27 |
 
 ## Coverage Summary
 
