@@ -107,3 +107,70 @@ export function routePdfNavigationKeyUp(
     handle?.stopContinuousScroll(1);
   }
 }
+
+/**
+ * Routes Ctrl/Cmd + =, +, -, 0 (main keyboard and numpad) to the PDF zoom
+ * handle. Call BEFORE isEditableTarget() so zoom shortcuts still work while
+ * search or page-jump inputs are focused, and return true even if handle is
+ * momentarily null so Electron never falls back to full-window zoom.
+ */
+export function routePdfZoomAccelKeyDown(
+  e: KeyboardEvent,
+  handle: PdfCanvasViewerHandle | null,
+): boolean {
+  if (!isPrimaryAccel(e)) return false;
+
+  const isZoomIn =
+    e.key === '+' || e.key === '=' || e.code === 'Equal' || e.code === 'NumpadAdd';
+  const isZoomOut =
+    !e.shiftKey && (e.key === '-' || e.code === 'Minus' || e.code === 'NumpadSubtract');
+  const isResetZoom =
+    !e.shiftKey && (e.key === '0' || e.code === 'Digit0' || e.code === 'Numpad0');
+
+  if (isZoomIn) {
+    e.preventDefault();
+    handle?.zoomIn();
+    return true;
+  }
+  if (isZoomOut) {
+    e.preventDefault();
+    handle?.zoomOut();
+    return true;
+  }
+  if (isResetZoom) {
+    e.preventDefault();
+    handle?.resetZoom();
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Routes bare +, =, - (main keyboard and numpad) to the PDF zoom handle.
+ * Call ONLY AFTER isEditableTarget() and hasBlockingModifier() checks so
+ * typing in inputs remains safe. Allows e.shiftKey for '+' because US
+ * keyboards emit Shift+= for '+'.
+ */
+export function routePdfBareZoomKeyDown(
+  e: KeyboardEvent,
+  handle: PdfCanvasViewerHandle | null,
+): boolean {
+  if (hasBlockingModifier(e)) return false;
+
+  const isZoomIn =
+    e.key === '+' || (e.key === '=' && !e.shiftKey) || e.code === 'NumpadAdd';
+  const isZoomOut =
+    (e.key === '-' && !e.shiftKey) || e.code === 'NumpadSubtract';
+
+  if (isZoomIn) {
+    e.preventDefault();
+    handle?.zoomIn();
+    return true;
+  }
+  if (isZoomOut) {
+    e.preventDefault();
+    handle?.zoomOut();
+    return true;
+  }
+  return false;
+}

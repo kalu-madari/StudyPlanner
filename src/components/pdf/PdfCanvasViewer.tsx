@@ -1,4 +1,13 @@
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Document, Page } from 'react-pdf';
 import { AlertCircle, FileQuestion, Loader2, RotateCcw } from 'lucide-react';
 import { useLatestRef } from '../../hooks/useLatestRef';
@@ -6,13 +15,17 @@ import { usePdfScrollController } from '../../hooks/usePdfScrollController';
 import { PDF_DOCUMENT_OPTIONS } from './pdfWorker';
 import { toPdfFileUrl } from './pdfFileUrl';
 import {
+  captureScrollAnchor,
   clampZoom,
   computeVirtualLayout,
   getCurrentPageNumber,
   getVisiblePageRange,
+  restoreAnchorScrollTop,
   stepZoomIn,
   stepZoomOut,
   type PageSize,
+  type ScrollAnchor,
+  type VirtualLayout,
 } from './pdfVirtualizer';
 import PdfToolbar, { type PdfFitMode, type PdfToolbarHandle } from './PdfToolbar';
 import { PdfViewerErrorBoundary } from './PdfViewerErrorBoundary';
@@ -24,6 +37,7 @@ const PAGE_GAP = 0;
 const HORIZONTAL_PADDING = 0;
 const OVERSCAN = 2;
 const DIMENSION_BATCH_SIZE = 12;
+const RESIZE_DEBOUNCE_MS = 100;
 
 interface PdfProxyLike {
   numPages: number;
@@ -89,6 +103,14 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
   const cancellationRef = useRef<{ cancelled: boolean }>({ cancelled: false });
   const lastScrollTopRef = useRef(0);
   const wasHiddenRef = useRef(false);
+  const restoreFrameRef = useRef<number | null>(null);
+  const containerSizeRef = useLatestRef(containerSize);
+  const layoutRef = useRef<VirtualLayout>({ topOffsets: [], heights: [], totalHeight: 0 });
+  const lastAnchorRef = useRef<ScrollAnchor | null>(null);
+  const pendingAnchorRef = useRef<ScrollAnchor | null>(null);
+  const committedLayoutRef = useRef<VirtualLayout | null>(null);
+  const committedScaleRef = useRef(1);
+  const isRestoringAnchorRef = useRef(false);
   const hasUserOverriddenZoomRef = useRef(false);
   const fitModeRef = useLatestRef(fitMode);
   const resolvedPreferredFitRef = useLatestRef(resolvedPreferredFit);
@@ -96,47 +118,107 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
   const encodedUrl = useMemo(() => toPdfFileUrl(pdfUrl), [pdfUrl]);
   const fileProp = useMemo(() => (encodedUrl ? { url: encodedUrl } : null), [encodedUrl]);
 
-  // Track scroll container size via ResizeObserver
+  // Track scroll container size via debounced ResizeObserver while preserving
+  // instant hidden -> visible restores (f5580f0) and immediate initial sizing.
   useEffect(() => {
     const el = scrollContainerRef.current;
     if (!el) return;
 
-    let restoreFrame: number | null = null;
+    let debounceTimer: ReturnType<typeof setTimeout> | null = null;
 
-    const updateSize = () => {
+    const clearDebounce = () => {
+      if (debounceTimer !== null) {
+        clearTimeout(debounceTimer);
+        debounceTimer = null;
+      }
+    };
+
+    const scheduleRestoreFrame = () => {
+      if (restoreFrameRef.current !== null) cancelAnimationFrame(restoreFrameRef.current);
+      restoreFrameRef.current = requestAnimationFrame(() => {
+        restoreFrameRef.current = null;
+        const target = scrollContainerRef.current;
+        if (target && target.clientHeight > 0) {
+          target.scrollTop = lastScrollTopRef.current;
+        }
+      });
+    };
+
+    const handleResize = () => {
       const width = el.clientWidth;
       const height = el.clientHeight;
+
+      // Case 1: Hidden (e.g. minimized popup with display: none)
       if (width === 0 || height === 0) {
+        clearDebounce();
         wasHiddenRef.current = true;
         return;
       }
 
+      const prev = containerSizeRef.current;
+
+      // Case 2: Hidden -> Visible restore (bypass debounce for instant restore)
       if (wasHiddenRef.current) {
+        clearDebounce();
         wasHiddenRef.current = false;
-        const savedScrollTop = lastScrollTopRef.current;
-        el.scrollTop = savedScrollTop;
-        if (restoreFrame !== null) cancelAnimationFrame(restoreFrame);
-        restoreFrame = requestAnimationFrame(() => {
-          restoreFrame = null;
-          if (scrollContainerRef.current && scrollContainerRef.current.clientHeight > 0) {
-            scrollContainerRef.current.scrollTop = savedScrollTop;
-          }
-        });
+        el.scrollTop = lastScrollTopRef.current;
+        scheduleRestoreFrame();
+        if (width !== prev.width || height !== prev.height) {
+          setContainerSize({ width, height });
+        }
+        return;
       }
 
-      setContainerSize((prev) =>
-        prev.width === width && prev.height === height ? prev : { width, height },
-      );
+      // Case 3: First valid measurement on mount (bypass debounce)
+      if (prev.width === 0 || prev.height === 0) {
+        clearDebounce();
+        setContainerSize({ width, height });
+        return;
+      }
+
+      // Case 4: Live resize while visible (ignore sub-2px noise, debounce 100ms)
+      if (Math.abs(width - prev.width) < 2 && Math.abs(height - prev.height) < 2) {
+        return;
+      }
+
+      if (pendingAnchorRef.current === null && layoutRef.current.heights.length > 0) {
+        pendingAnchorRef.current = captureScrollAnchor(
+          layoutRef.current,
+          el.scrollTop,
+          prev.height,
+        );
+      }
+
+      clearDebounce();
+      debounceTimer = setTimeout(() => {
+        debounceTimer = null;
+        const node = scrollContainerRef.current;
+        if (!node) return;
+        const nextWidth = node.clientWidth;
+        const nextHeight = node.clientHeight;
+        if (nextWidth === 0 || nextHeight === 0) return;
+
+        const current = containerSizeRef.current;
+        if (nextWidth !== current.width || nextHeight !== current.height) {
+          setContainerSize({ width: nextWidth, height: nextHeight });
+        } else {
+          pendingAnchorRef.current = null;
+        }
+      }, RESIZE_DEBOUNCE_MS);
     };
 
-    updateSize();
-    const observer = new ResizeObserver(updateSize);
+    handleResize();
+    const observer = new ResizeObserver(handleResize);
     observer.observe(el);
     return () => {
-      if (restoreFrame !== null) cancelAnimationFrame(restoreFrame);
+      clearDebounce();
+      if (restoreFrameRef.current !== null) {
+        cancelAnimationFrame(restoreFrameRef.current);
+        restoreFrameRef.current = null;
+      }
       observer.disconnect();
     };
-  }, []);
+  }, [containerSizeRef]);
 
   const handleDocumentLoadSuccess = useCallback((pdf: PdfProxyLike) => {
     const token = cancellationRef.current;
@@ -234,6 +316,7 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
   const layout = useMemo(() => {
     return computeVirtualLayout(pageSizes, numPages, defaultSize, effectiveScale, PAGE_GAP);
   }, [pageSizes, numPages, defaultSize, effectiveScale]);
+  layoutRef.current = layout;
 
   const maxScaledPageWidth = useMemo(() => {
     let maxWidth = defaultSize.width;
@@ -244,6 +327,30 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
     return Math.floor(maxWidth * effectiveScale);
   }, [pageSizes, numPages, defaultSize.width, effectiveScale]);
 
+  const applyRangeAndPage = useCallback(
+    (
+      targetLayout: VirtualLayout,
+      scrollTop: number,
+      viewportHeight: number,
+      scrollHeight?: number,
+    ) => {
+      const next = getVisiblePageRange(targetLayout, scrollTop, viewportHeight, OVERSCAN);
+      setVisibleRange((prev) =>
+        prev.startIndex === next.startIndex && prev.endIndex === next.endIndex ? prev : next,
+      );
+      const nextPage = getCurrentPageNumber(targetLayout, scrollTop, viewportHeight, scrollHeight);
+      setCurrentPage((prev) => (prev === nextPage ? prev : nextPage));
+    },
+    [],
+  );
+
+  const captureCurrentAnchor = useCallback((): ScrollAnchor | null => {
+    const el = scrollContainerRef.current;
+    if (!el || el.clientWidth === 0 || el.clientHeight === 0) return null;
+    const viewportHeight = el.clientHeight || containerSizeRef.current.height;
+    return captureScrollAnchor(layoutRef.current, el.scrollTop, viewportHeight);
+  }, [containerSizeRef]);
+
   const syncVisibleRange = useCallback(() => {
     const el = scrollContainerRef.current;
     if (el && (el.clientWidth === 0 || el.clientHeight === 0)) return;
@@ -252,18 +359,20 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
     if (el) {
       lastScrollTopRef.current = currentScrollTop;
     }
-    const next = getVisiblePageRange(layout, currentScrollTop, viewportHeight, OVERSCAN);
-    setVisibleRange((prev) =>
-      prev.startIndex === next.startIndex && prev.endIndex === next.endIndex ? prev : next,
-    );
-    const nextPage = getCurrentPageNumber(
+    applyRangeAndPage(
       layout,
       currentScrollTop,
       viewportHeight,
       el ? el.scrollHeight : undefined,
     );
-    setCurrentPage((prev) => (prev === nextPage ? prev : nextPage));
-  }, [layout, containerSize.height]);
+    if (
+      !isRestoringAnchorRef.current &&
+      committedLayoutRef.current === layout &&
+      layout.heights.length > 0
+    ) {
+      lastAnchorRef.current = captureScrollAnchor(layout, currentScrollTop, viewportHeight);
+    }
+  }, [applyRangeAndPage, layout, containerSize.height]);
 
   const {
     scrollByStep,
@@ -276,46 +385,73 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
   } = usePdfScrollController(scrollContainerRef, syncVisibleRange);
 
   const zoomIn = useCallback(() => {
-    stopAllScrolling();
     const nextScale = stepZoomIn(effectiveScaleRef.current);
+    if (fitModeRef.current === 'manual' && Math.abs(nextScale - effectiveScaleRef.current) < 1e-6) {
+      return;
+    }
+    stopAllScrolling();
+    if (Math.abs(nextScale - effectiveScaleRef.current) >= 1e-6) {
+      pendingAnchorRef.current = captureCurrentAnchor();
+    }
     hasUserOverriddenZoomRef.current = true;
     setManualScale(nextScale);
     setFitModeState('manual');
-  }, [effectiveScaleRef, stopAllScrolling]);
+  }, [captureCurrentAnchor, effectiveScaleRef, fitModeRef, stopAllScrolling]);
 
   const zoomOut = useCallback(() => {
-    stopAllScrolling();
     const nextScale = stepZoomOut(effectiveScaleRef.current);
+    if (fitModeRef.current === 'manual' && Math.abs(nextScale - effectiveScaleRef.current) < 1e-6) {
+      return;
+    }
+    stopAllScrolling();
+    if (Math.abs(nextScale - effectiveScaleRef.current) >= 1e-6) {
+      pendingAnchorRef.current = captureCurrentAnchor();
+    }
     hasUserOverriddenZoomRef.current = true;
     setManualScale(nextScale);
     setFitModeState('manual');
-  }, [effectiveScaleRef, stopAllScrolling]);
+  }, [captureCurrentAnchor, effectiveScaleRef, fitModeRef, stopAllScrolling]);
 
   const setZoom = useCallback(
     (scale: number) => {
-      stopAllScrolling();
+      const nextScale = clampZoom(scale);
       hasUserOverriddenZoomRef.current = true;
-      setManualScale(clampZoom(scale));
+      if (fitModeRef.current === 'manual' && Math.abs(nextScale - effectiveScaleRef.current) < 1e-6) {
+        return;
+      }
+      stopAllScrolling();
+      if (Math.abs(nextScale - effectiveScaleRef.current) >= 1e-6) {
+        pendingAnchorRef.current = captureCurrentAnchor();
+      }
+      setManualScale(nextScale);
       setFitModeState('manual');
     },
-    [stopAllScrolling],
+    [captureCurrentAnchor, effectiveScaleRef, fitModeRef, stopAllScrolling],
   );
 
   const setFitMode = useCallback(
     (mode: 'width' | 'page') => {
-      stopAllScrolling();
       hasUserOverriddenZoomRef.current = true;
+      if (fitModeRef.current === mode) return;
+      stopAllScrolling();
+      pendingAnchorRef.current = captureCurrentAnchor();
       setFitModeState(mode);
     },
-    [stopAllScrolling],
+    [captureCurrentAnchor, fitModeRef, stopAllScrolling],
   );
 
   const resetZoom = useCallback(() => {
-    stopAllScrolling();
     hasUserOverriddenZoomRef.current = false;
+    const nextMode = resolvedPreferredFitRef.current;
+    if (fitModeRef.current === nextMode) {
+      setManualScale(1);
+      return;
+    }
+    stopAllScrolling();
+    pendingAnchorRef.current = captureCurrentAnchor();
     setManualScale(1);
-    setFitModeState(resolvedPreferredFitRef.current);
-  }, [resolvedPreferredFitRef, stopAllScrolling]);
+    setFitModeState(nextMode);
+  }, [captureCurrentAnchor, fitModeRef, resolvedPreferredFitRef, stopAllScrolling]);
 
   const scrollToPage = useCallback(
     (pageNumber: number) => {
@@ -324,11 +460,19 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
         return;
       }
       const clamped = Math.max(1, Math.min(numPages, Math.floor(pageNumber)));
+      if (restoreFrameRef.current !== null) {
+        cancelAnimationFrame(restoreFrameRef.current);
+        restoreFrameRef.current = null;
+      }
       stopAllScrolling();
       const maxScrollTop = Math.max(0, layout.totalHeight - el.clientHeight);
       const targetTop = Math.max(0, Math.min(maxScrollTop, layout.topOffsets[clamped - 1] ?? 0));
       el.scrollTop = targetTop;
       lastScrollTopRef.current = targetTop;
+      lastAnchorRef.current = { pageIndex: clamped - 1, fraction: 0, anchorRatio: 0 };
+      pendingAnchorRef.current = null;
+      committedLayoutRef.current = layout;
+      committedScaleRef.current = effectiveScale;
       const nextRange = getVisiblePageRange(layout, targetTop, el.clientHeight, OVERSCAN);
       setVisibleRange((prev) =>
         prev.startIndex === nextRange.startIndex && prev.endIndex === nextRange.endIndex
@@ -337,7 +481,7 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
       );
       setCurrentPage(clamped);
     },
-    [layout, numPages, stopAllScrolling],
+    [effectiveScale, layout, numPages, stopAllScrolling],
   );
 
   const cancelPageJump = useCallback(() => {
@@ -352,16 +496,97 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
   useEffect(() => {
     if (!hasUserOverriddenZoomRef.current && fitModeRef.current !== resolvedPreferredFit) {
       stopAllScrolling();
+      pendingAnchorRef.current = captureCurrentAnchor();
       setFitModeState(resolvedPreferredFit);
     }
-  }, [resolvedPreferredFit, fitModeRef, stopAllScrolling]);
+  }, [captureCurrentAnchor, resolvedPreferredFit, fitModeRef, stopAllScrolling]);
+
+  // Restore reading focal point before paint across zoom/fit/resize commits
+  // and keep mixed-size background metadata batches from shifting scroll position.
+  useLayoutEffect(() => {
+    const el = scrollContainerRef.current;
+    if (!el || el.clientWidth === 0 || el.clientHeight === 0) return;
+
+    const viewportHeight = el.clientHeight;
+    const scrollHeight = el.scrollHeight;
+
+    if (layout.heights.length === 0) {
+      committedLayoutRef.current = layout;
+      pendingAnchorRef.current = null;
+      return;
+    }
+
+    if (committedLayoutRef.current === null || committedLayoutRef.current.heights.length === 0) {
+      committedLayoutRef.current = layout;
+      committedScaleRef.current = effectiveScale;
+      applyRangeAndPage(layout, el.scrollTop, viewportHeight, scrollHeight);
+      lastAnchorRef.current = captureScrollAnchor(layout, el.scrollTop, viewportHeight);
+      return;
+    }
+
+    const scaleChanged = committedScaleRef.current !== effectiveScale;
+    const hasPendingAnchor = pendingAnchorRef.current !== null;
+
+    if (hasPendingAnchor || scaleChanged) {
+      // Cancel any delayed hidden -> visible rAF restore so re-anchoring after a
+      // resize-while-minimized is never overwritten by the older restore callback.
+      if (restoreFrameRef.current !== null) {
+        cancelAnimationFrame(restoreFrameRef.current);
+        restoreFrameRef.current = null;
+      }
+      stopAllScrolling();
+      const anchor = pendingAnchorRef.current ?? lastAnchorRef.current;
+      pendingAnchorRef.current = null;
+      committedLayoutRef.current = layout;
+      committedScaleRef.current = effectiveScale;
+
+      if (anchor) {
+        const targetTop = restoreAnchorScrollTop(layout, anchor, viewportHeight);
+        isRestoringAnchorRef.current = true;
+        el.scrollTop = targetTop;
+        lastScrollTopRef.current = targetTop;
+        applyRangeAndPage(layout, targetTop, viewportHeight, scrollHeight);
+        lastAnchorRef.current = anchor;
+        isRestoringAnchorRef.current = false;
+      } else {
+        applyRangeAndPage(layout, el.scrollTop, viewportHeight, scrollHeight);
+      }
+      return;
+    }
+
+    // Background pageSizes metadata batch: do not halt active arrow scrolling
+    if (el.scrollTop > 1 && lastAnchorRef.current !== null) {
+      const anchor = lastAnchorRef.current;
+      const targetTop = restoreAnchorScrollTop(layout, anchor, viewportHeight);
+      isRestoringAnchorRef.current = true;
+      if (Math.abs(targetTop - el.scrollTop) >= 1) {
+        el.scrollTop = targetTop;
+        lastScrollTopRef.current = targetTop;
+      }
+      committedLayoutRef.current = layout;
+      applyRangeAndPage(layout, el.scrollTop, viewportHeight, scrollHeight);
+      isRestoringAnchorRef.current = false;
+    } else {
+      committedLayoutRef.current = layout;
+      applyRangeAndPage(layout, el.scrollTop, viewportHeight, scrollHeight);
+    }
+  }, [layout, effectiveScale, containerSize.height, stopAllScrolling, applyRangeAndPage]);
 
   // Reset per-document state and halt active scroll whenever pdfUrl or retryKey changes
   useEffect(() => {
     cancellationRef.current.cancelled = true;
     cancellationRef.current = { cancelled: false };
+    if (restoreFrameRef.current !== null) {
+      cancelAnimationFrame(restoreFrameRef.current);
+      restoreFrameRef.current = null;
+    }
     stopAllScrolling();
     lastScrollTopRef.current = 0;
+    committedLayoutRef.current = null;
+    pendingAnchorRef.current = null;
+    lastAnchorRef.current = null;
+    committedScaleRef.current = 1;
+    isRestoringAnchorRef.current = false;
     hasUserOverriddenZoomRef.current = false;
     setNumPages(0);
     setDefaultSize(DEFAULT_PAGE_SIZE);
@@ -492,7 +717,7 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
           ref={scrollContainerRef}
           onScroll={syncVisibleRange}
           className="flex-1 min-h-0 relative w-full overflow-y-auto overflow-x-auto bg-white select-text"
-          style={{ scrollBehavior: 'auto' }}
+          style={{ scrollBehavior: 'auto', scrollbarGutter: 'stable' }}
         >
         <Document
           key={`${encodedUrl}-${retryKey}`}
