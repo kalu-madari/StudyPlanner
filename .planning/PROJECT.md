@@ -4,7 +4,7 @@
 
 Study Planner is an offline-first Windows desktop application (Electron 33, React 18, TypeScript, Zustand, Tailwind CSS) for managing local study course folders containing lecture videos and companion PDFs. It lets a single user track video progress, view PDFs standalone or side-by-side/popup alongside lectures, schedule reminders with OS notifications, and organize daily study routines without any cloud backend.
 
-This milestone replaces the native Chromium `<iframe src="file:///...">` PDF rendering in both the standalone PDF viewer and the video-companion split/popup PDF viewer with the already-installed `react-pdf` / `pdfjs-dist` engine so users can smoothly scroll PDF pages with Up/Down arrow keys without clicking inside the PDF first, while retaining essential reading controls (text selection, zoom/fit, page indicator/jump, and `Ctrl+F` search).
+With **v1.1 (Offline Embedded PDF Viewer)** shipped, all PDF viewing across Standalone, Split-Screen, and Floating Popup modes runs through a single fully offline, virtualized `react-pdf` / `pdfjs-dist@4.8.69` engine with edge-to-edge white rendering, focus-independent smooth `ArrowUp`/`ArrowDown` scrolling, compact reading controls (zoom, fit, page jump), and native Chromium 130 `CSS.highlights` `Ctrl+F` search.
 
 ## Core Value
 
@@ -23,55 +23,60 @@ Pressing Up/Down arrow keys reliably and smoothly scrolls the active PDF anywher
 - ✓ Dashboard statistics, recent watched videos (resume playback), and recent PDFs — existing
 - ✓ Light/dark/system theme and 8 background + 8 text accent themes persisted in `userData/settings.json` — existing
 - ✓ Windows x64 NSIS packaging via `electron-builder` — existing
+- ✓ Shared offline `react-pdf` / `pdfjs-dist@4.8.69` PDF engine replacing Chromium `<iframe>` across Standalone, Split, and Popup (zero CDN, real Web Worker, `cmaps/` + `standard_fonts/`, safe `file:///` encoding, error boundary) — v1.1 (`PDFE-01..06`)
+- ✓ Virtualized large-PDF rendering with edge-to-edge white pages (`PAGE_GAP=0`, `HORIZONTAL_PADDING=0`, `Math.floor`, `dpr <= 2`) and text selection + `Ctrl+C` copy in all 3 modes — v1.1 (`PDFE-05`, `PDFE-07`)
+- ✓ Focus-independent smooth continuous `ArrowUp`/`ArrowDown` scrolling (tap + hold + decay), `PageUp`/`PageDown`/`Home`/`End`, and full stop/takeover conditions — v1.1 (`KNAV-01..03`)
+- ✓ Conflict-free `Shift+Arrow` video volume + unmute sync when visible PDF is open, `[` / `]` `±0.25x` playback speed shortcuts, input/modifier guards, `Ctrl+F` fullscreen fix, bare `Space` unbound without `VideoPopup`, video-switch save/reset fixes, minimized popup scroll persistence, fullscreen preservation, and blank-screen-free Back navigation — v1.1 (`KNAV-04..07`)
+- ✓ Compact `36px` / `300px`-ready `PdfToolbar` with zoom (`25%–400%`, presets, PDF-only `Ctrl+=`/`-`/`0`), Fit Width / Fit Page defaults + override lock, `useLayoutEffect` focal scroll anchoring, midline page sync + select-on-focus jump input, `100ms` debounced `ResizeObserver`, `scrollbarGutter: 'stable'`, and clamped explicit corner popup resize handle — v1.1 (`VIEW-01..05`)
+- ✓ Native Chromium 130 `CSS.highlights` in-PDF `Ctrl+F` text search (`pdfSearch.ts`, `PdfSearchBar.tsx`, `24px` toolbar button): literal batched cancellable `indexOf`, wrap-around navigation, two-phase unmounted-page auto-scroll, zero ghost text, selection preservation, and 5-layer `Escape` stack — v1.1 (`SRCH-01..05`)
 
 ### Active
 
-- [ ] Replace Chromium `<iframe>` PDF rendering in both `src/components/PdfViewer.tsx` (split/popup beside video) and `src/components/StandalonePdfViewer.tsx` with a shared `react-pdf` / `pdfjs-dist` renderer bundled fully offline (local worker asset, no CDN)
-- [ ] Smooth continuous vertical scrolling on `ArrowUp`/`ArrowDown` whenever a PDF is open — regardless of whether the PDF pane, video pane, or toolbar holds focus
-- [ ] Faster continuous scrolling while holding `ArrowUp`/`ArrowDown`, plus `PageUp`, `PageDown`, `Home`, and `End` navigation
-- [ ] Keyboard conflict resolution in `VideoPlayer`: when a PDF is open, `ArrowUp`/`ArrowDown` scroll the PDF and `Shift+ArrowUp`/`Shift+ArrowDown` adjust video volume; when no PDF is open, plain `ArrowUp`/`ArrowDown` continue adjusting video volume
-- [ ] Avoid swallowing arrow keys when the user is typing inside text inputs (e.g., page-jump input or search box)
-- [ ] Text selection and copy support inside rendered PDF pages (text layer enabled)
-- [ ] Zoom in/out controls and Fit Width / Fit Page modes (preserving/replacing current `#view=Fit` and `#view=FitH` behavior by layout direction)
-- [ ] Current page indicator and editable jump-to-page input (e.g., `3 / 42`) synced with scroll position
-- [ ] In-PDF text search (`Ctrl+F`) with match count, next/previous match navigation, and visual highlighting
-- [ ] Preserve existing split/popup/standalone viewer workflows (layout switching, resizing, drag header, minimize/close, folder video/PDF selectors, fullscreen toggle, and `VideoPopup` mini-player)
+*(None currently — start the next milestone with `/gsd-new-milestone`.)*
+
+### Next Milestone Goals (Candidate v2 Backlog)
+
+Tracked in `.planning/milestones/v1.1-phases/04-in-pdf-text-search-packaged-windows-offline-verification/04-V2-HANDOFF.md` and `.planning/milestones/v1.1-REQUIREMENTS.md`:
+- `SEC-01`: Custom privileged `sp-media://` protocol with HTTP `206` range streaming and restoring `webSecurity: true` (after committing pre-existing Factory Reset edits)
+- `SEC-02`: `will-navigate` / `setWindowOpenHandler` guards enabling clickable `AnnotationLayer` links and Document Outline / TOC drawer
+- `SEC-03`: Explicit `window:setFullscreen(enabled)` IPC, `tsconfig.node.json` `TS6310` fix, and excluding unused native `canvas` binaries from installer output
+- `POL-01..05`: Per-PDF reading state persistence, `Ctrl+Wheel` zoom, `VideoPopup` `Shift+Arrow` volume parity, soft-hyphen (`\u00AD`) normalization, and match-case / whole-word search toggles
 
 ### Out of Scope
 
-- Uncommitted Factory Reset changes (`electron/main.ts`, `electron/preload.ts`, `src/types/index.ts`, `src/components/Settings.tsx`) — unrelated working-tree changes explicitly left untouched
+- Uncommitted Factory Reset changes (`electron/main.ts`, `electron/preload.ts`, `src/types/index.ts`, `src/components/Settings.tsx`) — unrelated working-tree changes explicitly kept untouched in v1.1
 - Uncommitted Expo/EAS config stubs (`app.json`, `eas.json`) — unrelated mobile stubs with no mobile codebase
-- PDF annotations, highlighting, drawing, or editing/exporting — not needed for smooth reading and study playback
-- Remote/CDN `pdfjs-dist` worker or font loading — violates Study Planner's offline-first desktop requirement and breaks offline Windows installs
-- Broad refactoring of unrelated modules (`RoutineManager`, `ReminderArea`, `JsonDB`, `Dashboard`) — keep scope focused on PDF rendering and associated keyboard interaction
+- PDF annotations, highlighting, drawing, or editing/exporting — not needed for reading/study playback
+- Remote/CDN `pdfjs-dist` worker or font loading — violates Study Planner's offline-first desktop requirement
+- Broad refactoring of unrelated modules (`RoutineManager`, `ReminderArea`, `JsonDB`, `Dashboard`) — outside PDF viewer scope
 
 ## Context
 
-- **Codebase map:** `.planning/codebase/` (7 documents mapped at baseline commit `86a6f96` on `2026-12-27`).
-- **Existing unused dependencies:** `package.json` already declares `pdfjs-dist` `4.10.38` and `react-pdf` `9.2.1` (locked in `package-lock.json`), currently unused because both viewers embed `<iframe src="file:///...">`.
-- **Why `<iframe>` failed:** Chromium's built-in PDF viewer runs inside an isolated plugin frame; parent React keydown handlers cannot smoothly scroll it, focus leaves the iframe when interacting with controls/video, and `src/components/VideoPlayer.tsx:356-360` intercepts `ArrowUp`/`ArrowDown` for video volume.
-- **Standalone PDF viewer note:** `src/components/StandalonePdfViewer.tsx` currently lacks any arrow-key handling and loads PDFs via `window.electronAPI.getPdfUrl(fileEntry.file_path)` (`file:///` URL). Both viewers must handle local file loading cleanly under Vite dev server (`http://localhost:5173`) and packaged `dist/index.html` (`electron-builder` NSIS build on Windows x64), paying attention to `file:///` fetching, CORS, `webSecurity: false`, worker bundling, and `cMap`/standard font assets if needed.
-- **Other relevant bugs noted during mapping:** `openVideo`/`openPdf` use `toggleFullscreen()` (risking unintended fullscreen exit when switching between `StandalonePdfViewer` and `VideoPlayer` split view), and `VideoPlayer.tsx`'s `handleKeyDown` has an incomplete dependency array (`useCallback` omits several callbacks/flags). Address only what directly affects the PDF viewer and keyboard scrolling workflow.
-- **Testing gap:** No test runner currently exists in the repository; `npx tsc --noEmit` and `vite build` / `electron-builder` are the current verification commands.
+- **Current state:** Shipped **v1.1 Offline Embedded PDF Viewer** (`2026-12-27`), `6,947` LOC in `src/` (`.ts`/`.tsx`/`.css`), verified offline in packaged `release/win-unpacked/Study Planner.exe` (Airplane Mode).
+- **Codebase map:** `.planning/codebase/` (baseline commit `86a6f96`).
+- **Pre-existing working-tree files left untouched:** `eas.json` (` A`), `electron/main.ts`, `electron/preload.ts`, `src/components/Settings.tsx`, `src/types/index.ts`, `app.json` (`??`).
+- **Known tooling notes:** No automated test runner is installed; `tsconfig.node.json` has pre-existing `TS6310` (`composite: true` + `noEmit: true`), `src/components/ReminderArea.tsx:155` and `src/stores/appStore.ts` `loadSettings` carry pre-existing `TS2322` errors; direct `npm install` on Node 26 / npm 11 hung extracting `pdfjs-dist@4.8.69` (use `npm pack` + `tar -xzf` + `npm install --package-lock-only` if reinstalling).
 
 ## Constraints
 
-- **Tech stack**: Use existing `react-pdf` (`9.2.1`) and `pdfjs-dist` (`4.10.38`) already declared in `package.json` — avoid unnecessary new PDF engines
-- **Offline-first packaging**: `pdfjs-dist` worker (and any required CSS/assets) must be bundled locally by Vite into `dist/` and work inside the packaged Windows `electron-builder` app with zero internet/CDN dependency
-- **Platform**: Windows x64 Electron `33.4.11` desktop app (Chromium + Node.js)
-- **Performance**: Smooth scrolling and responsive playback on large study PDFs (e.g., slide decks/textbooks with 100+ pages) alongside concurrent HTML5 video decoding
-- **Repo hygiene**: Do not overwrite, revert, or stage unrelated pre-existing uncommitted files (`eas.json`, `app.json`, and Factory Reset edits in `electron/main.ts`, `electron/preload.ts`, `src/types/index.ts`, `src/components/Settings.tsx`)
+- **Tech stack**: Electron `33.4.11` (Chromium `130.0.6723.191`), React `18.3.1`, TypeScript `5.9.3`, Zustand `5.0.15`, Tailwind `3.4.19`, `react-pdf` `9.2.1`, pinned `pdfjs-dist` `4.8.69`
+- **Offline-first packaging**: Zero CDN URLs; worker, `cmaps/`, and `standard_fonts/` bundled locally in `dist/` and packaged into `release/`
+- **Platform**: Windows x64 desktop app
+- **Repo hygiene**: Never overwrite, revert, or stage unrelated pre-existing uncommitted files (`eas.json`, `app.json`, and Factory Reset edits)
 
 ## Key Decisions
 
 | Decision | Rationale | Outcome |
 |----------|-----------|---------|
-| Replace Chromium `<iframe>` PDF viewer with `react-pdf` / `pdfjs-dist` | Already installed in `package.json`; eliminates plugin iframe focus isolation and enables reliable focus-independent smooth scrolling, text layer, zoom/fit, page jump, and search | — Pending |
-| Apply changes to both `PdfViewer.tsx` and `StandalonePdfViewer.tsx` via a shared core viewer component | Consistent reading experience and single source of truth for scroll, zoom, page jump, and search behavior across standalone, split, and popup views | — Pending |
-| `ArrowUp`/`ArrowDown` always scroll PDF whenever a PDF is open; volume moves to `Shift+ArrowUp`/`Shift+ArrowDown` (plain `ArrowUp`/`ArrowDown` remain volume when no PDF is open) | Eliminates volume vs scroll conflicts in split/popup mode while keeping existing muscle memory in video-only mode | — Pending |
-| Smooth continuous step on tap + accelerated continuous scroll on key hold + `PageUp`/`PageDown`/`Home`/`End` | Matches user reading preference for both fine line scrolling and rapid page navigation | — Pending |
-| Include text selection, zoom/fit, page indicator/jump, and `Ctrl+F` search | Replaces the essential capabilities lost when moving off Chromium's built-in PDF toolbar | — Pending |
-| Leave unrelated working-tree changes out of scope | Avoids mixing Factory Reset / Expo stub work with the PDF viewer milestone | — Pending |
+| Pin `pdfjs-dist` exact `4.8.69` matching `react-pdf@9.2.1` | Eliminates dual-version worker mismatch crash | ✓ Good (v1.1) |
+| Bundle worker + `cmaps/` (169) + `standard_fonts/` (16) via Vite `base: './'` + zero-dep `copyPdfjsAssetsPlugin` | Fully offline inside `app.asar` under `file://` | ✓ Good (v1.1) |
+| Shared `PdfCanvasViewer` with zero-dep `pdfVirtualizer.ts` (`Math.floor`, `dpr <= 2`, `±2` overscan) | Single source of truth across Standalone, Split, and Popup without extra deps | ✓ Good (v1.1) |
+| Edge-to-edge white rendering (`PAGE_GAP=0`, `HORIZONTAL_PADDING=0`, `bg-white`, `scrollbarGutter: 'stable'`) | Matches user reading preference with zero grey page borders or scrollbar wobble | ✓ Good (v1.1) |
+| Centralized `useLatestRef` `document` routers (`ArrowUp`/`ArrowDown` scroll PDF, `Shift+Arrow` volume + unmute, `[`/`]` `±0.25x` speed) | Eliminates focus traps, stale closures, and volume conflicts | ✓ Good (v1.1) |
+| Keep minimized popup `<PdfViewer />` mounted with `display: none` + `wasHiddenRef` / `lastScrollTopRef` restore | Instant restore onto exact scroll position with zero PDF reload | ✓ Good (v1.1) |
+| Suppress Electron `33.4.11` zoom accelerators in renderer `keydown` (`e.preventDefault()`) | Assumption A1 confirmed PDF-only zoom with zero `electron/main.ts` changes | ✓ Good (v1.1) |
+| Use Chromium 130 `CSS.highlights` API (`::highlight()` omitting `color`, `Symbol`-keyed registry) instead of `customTextRenderer` | Zero `innerHTML`/XSS, zero text-layer teardown, full selection preservation, native cross-span & `Range.getBoundingClientRect()` centering | ✓ Good (v1.1) |
+| Leave unrelated working-tree changes out of scope | Avoids mixing Factory Reset / Expo stub work with the PDF viewer milestone | ✓ Good (v1.1) |
 
 ## Evolution
 
@@ -91,4 +96,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-12-27 after initialization*
+*Last updated: 2026-12-27 after v1.1 milestone*

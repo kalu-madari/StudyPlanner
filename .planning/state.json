@@ -1,0 +1,33 @@
+{
+  "contract": "1.0.0",
+  "flavor": "core",
+  "milestone": null,
+  "phases": [
+    {
+      "number": "1",
+      "name": "Offline PDF Engine & Virtualized Core",
+      "status": "complete"
+    },
+    {
+      "number": "2",
+      "name": "Unified Keyboard Router & Focus-Independent Smooth Scroll",
+      "status": "complete"
+    },
+    {
+      "number": "3",
+      "name": "Reading Controls Toolbar (Zoom, Fit & Page Navigation)",
+      "status": "complete"
+    },
+    {
+      "number": "4",
+      "name": "In-PDF Text Search & Packaged Windows Offline Verification",
+      "status": "complete"
+    }
+  ],
+  "next": {
+    "command": "/gsd-new-milestone",
+    "label": "Start a new milestone",
+    "reason": "All phases complete — start a new milestone"
+  },
+  "updated_at": "2026-12-27T11:26:09.016Z"
+}

@@ -1,3 +1,19 @@
+---
+gsd_state_version: "1.0"
+status: completed
+stopped_at: Milestone complete (`01-01`..`04-02`, all 4 phases verified offline in packaged `Study Planner.exe`)
+last_updated: "2026-12-27T11:26:08.774Z"
+last_activity: 2026-12-27
+last_activity_desc: Milestone v1.1 completed and archived
+state_head: a471d455f015534d1b452a565028e606b766a153
+progress:
+  total_phases: 4
+  completed_phases: 4
+  total_plans: 8
+  completed_plans: 8
+  percent: 100
+---
+
 # Project State
 
 ## Project Reference
@@ -9,12 +25,10 @@ See: [.planning/PROJECT.md](.planning/PROJECT.md) (updated 2026-12-27)
 
 ## Current Position
 
-Phase: 4 of 4 (In-PDF Text Search & Packaged Windows Offline Verification) — COMPLETE
-Plan: 2 of 2 in current phase
-Status: Milestone Complete
-Last activity: 2026-12-27 — Phase 4 executed, approved offline in packaged `Study Planner.exe` (Assumption A1 `::highlight()` + `PDFE-07` passed), milestone closed
-
-Progress: [██████████] 100%
+Phase: Milestone v1.1 complete
+Plan: —
+Status: Awaiting next milestone
+Last activity: 2026-12-27 — Milestone v1.1 completed and archived
 
 ## Performance Metrics
 
@@ -46,7 +60,10 @@ Progress: [██████████] 100%
 - [Phase 3 2026-12-27] **Edge-to-edge white PDF rendering:** `PAGE_GAP = 0`, `HORIZONTAL_PADDING = 0`, `bg-white`, `Math.floor` height/width alignment, and `scrollbarGutter: 'stable'` (transparent track) across all PDF surfaces.
 - [Phase 3 2026-12-27] **Assumption A1 resolved:** Electron `33.4.11` default menu zoom accelerators (`Ctrl+=`/`Ctrl+-`/`Ctrl+0`) are cleanly suppressed by renderer `e.preventDefault()` — PDF zooms independently without zooming the full app UI (no `electron/main.ts` menu change needed).
 - [Phase 4 2026-12-27] **Search highlighting winner (`CSS.highlights`):** Chromium 130 `CSS.highlights` (`Highlight` + `Range`, `Symbol`-keyed registry, `::highlight()` omitting `color`) verified live in packaged `Study Planner.exe` — zero ghost text, zero `innerHTML`, zero text-layer teardown, full selection preservation.
-- [Init 2026-12-27] **Search highlighting:** Defer exact implementation choice (`CSS.highlights` vs query-memoized HTML-escaped `customTextRenderer` `<mark>`) to Phase 4 upfront spike; never use unescaped `innerHTML`, JSX return values, or callbacks depending on `activeMatchIndex`.
+
+### Milestone Overrides
+
+- **v1.1 (`override_closeout`, 2026-12-27):** Phases 1–4 had no standalone `*-VERIFICATION.md` reports; each phase passed a user-approved live smoke test inside packaged `release/win-unpacked/Study Planner.exe`.
 
 ### Research & Spike Flags
 
@@ -68,6 +85,10 @@ None — all v1 milestone requirements and carry-forwards verified (`PDFE-07` pa
 ## Session Continuity
 
 Last session: 2026-12-27
-Stopped at: Milestone complete (`01-01`..`04-02`, all 4 phases verified offline in packaged `Study Planner.exe`)
+Stopped at: Milestone v1.1 archived and tagged (`v1.1-ROADMAP.md`, `v1.1-REQUIREMENTS.md`, `v1.1-phases/`)
 Resume file: None
-Next step: Run `/gsd-complete-milestone` to archive the milestone, or start v2 follow-ups from `04-V2-HANDOFF.md` after committing pre-existing Factory Reset edits.
+Next step: Run `/gsd-new-milestone` to start the next milestone (or pick up `04-V2-HANDOFF.md` items after committing pre-existing Factory Reset edits).
+
+## Operator Next Steps
+
+- Start the next milestone with /gsd-new-milestone
