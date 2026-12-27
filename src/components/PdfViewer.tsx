@@ -1,8 +1,10 @@
-import { useState, useEffect } from 'react';
+import { forwardRef, useEffect, useState } from 'react';
 import type { FileEntry } from '../types';
 import { getDisplayName } from '../utils/helpers';
 import { AlertCircle, Loader2, Minimize2, RotateCcw, X } from 'lucide-react';
-import PdfCanvasViewer from './pdf/PdfCanvasViewer';
+import PdfCanvasViewer, { type PdfCanvasViewerHandle } from './pdf/PdfCanvasViewer';
+
+export type { PdfCanvasViewerHandle };
 
 interface PdfViewerProps {
   pdfEntry: FileEntry;
@@ -12,7 +14,8 @@ interface PdfViewerProps {
   layoutDir?: 'row' | 'col';
 }
 
-export default function PdfViewer({ pdfEntry, onClose, onMinimize, onDragStart, layoutDir }: PdfViewerProps) {
+const PdfViewer = forwardRef<PdfCanvasViewerHandle, PdfViewerProps>(
+  function PdfViewer({ pdfEntry, onClose, onMinimize, onDragStart, layoutDir }, ref) {
   const [pdfUrl, setPdfUrl] = useState('');
   const [loadError, setLoadError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
@@ -106,6 +109,7 @@ export default function PdfViewer({ pdfEntry, onClose, onMinimize, onDragStart, 
           </div>
         ) : (
           <PdfCanvasViewer
+            ref={ref}
             pdfUrl={pdfUrl}
             fileName={displayName}
             initialFitMode={layoutDir === 'col' ? 'page' : 'width'}
@@ -114,4 +118,7 @@ export default function PdfViewer({ pdfEntry, onClose, onMinimize, onDragStart, 
       </div>
     </div>
   );
-}
+  },
+);
+
+export default PdfViewer;

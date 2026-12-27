@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { Document, Page } from 'react-pdf';
 import { AlertCircle, FileQuestion, Loader2, RotateCcw } from 'lucide-react';
+import { usePdfScrollController } from '../../hooks/usePdfScrollController';
 import { PDF_DOCUMENT_OPTIONS } from './pdfWorker';
 import { toPdfFileUrl } from './pdfFileUrl';
 import {
@@ -23,17 +24,27 @@ interface PdfProxyLike {
   }>;
 }
 
+export interface PdfCanvasViewerHandle {
+  scrollByStep: (deltaPx: number) => void;
+  startContinuousScroll: (dir: -1 | 1) => void;
+  stopContinuousScroll: (dir?: -1 | 1) => void;
+  pageBy: (dir: -1 | 1) => void;
+  scrollToTop: () => void;
+  scrollToBottom: () => void;
+  stopAllScrolling: () => void;
+  openSearch: () => void;
+  closeSearch: () => boolean;
+  isSearchOpen: () => boolean;
+}
+
 export interface PdfCanvasViewerProps {
   pdfUrl: string;
   fileName?: string;
   initialFitMode?: 'width' | 'page';
 }
 
-export default function PdfCanvasViewer({
-  pdfUrl,
-  fileName,
-  initialFitMode = 'width',
-}: PdfCanvasViewerProps) {
+const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
+  function PdfCanvasViewer({ pdfUrl, fileName, initialFitMode = 'width' }, ref) {
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const [containerSize, setContainerSize] = useState<{ width: number; height: number }>({
     width: 0,
@@ -54,25 +65,6 @@ export default function PdfCanvasViewer({
 
   const encodedUrl = useMemo(() => toPdfFileUrl(pdfUrl), [pdfUrl]);
   const fileProp = useMemo(() => (encodedUrl ? { url: encodedUrl } : null), [encodedUrl]);
-
-  // Reset per-document state whenever pdfUrl or retryKey changes
-  useEffect(() => {
-    cancellationRef.current.cancelled = true;
-    cancellationRef.current = { cancelled: false };
-    setNumPages(0);
-    setDefaultSize(DEFAULT_PAGE_SIZE);
-    setPageSizes([]);
-    setLoadError(null);
-    setIsLoaded(false);
-    setVisibleRange({ startIndex: 0, endIndex: -1 });
-    if (scrollContainerRef.current) {
-      scrollContainerRef.current.scrollTop = 0;
-    }
-
-    return () => {
-      cancellationRef.current.cancelled = true;
-    };
-  }, [pdfUrl, retryKey]);
 
   // Track scroll container size via ResizeObserver
   useEffect(() => {
@@ -192,6 +184,61 @@ export default function PdfCanvasViewer({
       prev.startIndex === next.startIndex && prev.endIndex === next.endIndex ? prev : next,
     );
   }, [layout, containerSize.height]);
+
+  const {
+    scrollByStep,
+    startContinuousScroll,
+    stopContinuousScroll,
+    pageBy,
+    scrollToTop,
+    scrollToBottom,
+    stopAllScrolling,
+  } = usePdfScrollController(scrollContainerRef, syncVisibleRange);
+
+  // Reset per-document state and halt active scroll whenever pdfUrl or retryKey changes
+  useEffect(() => {
+    cancellationRef.current.cancelled = true;
+    cancellationRef.current = { cancelled: false };
+    stopAllScrolling();
+    setNumPages(0);
+    setDefaultSize(DEFAULT_PAGE_SIZE);
+    setPageSizes([]);
+    setLoadError(null);
+    setIsLoaded(false);
+    setVisibleRange({ startIndex: 0, endIndex: -1 });
+    if (scrollContainerRef.current) {
+      scrollContainerRef.current.scrollTop = 0;
+    }
+
+    return () => {
+      cancellationRef.current.cancelled = true;
+    };
+  }, [pdfUrl, retryKey, stopAllScrolling]);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      scrollByStep,
+      startContinuousScroll,
+      stopContinuousScroll,
+      pageBy,
+      scrollToTop,
+      scrollToBottom,
+      stopAllScrolling,
+      openSearch: () => {},
+      closeSearch: () => false,
+      isSearchOpen: () => false,
+    }),
+    [
+      scrollByStep,
+      startContinuousScroll,
+      stopContinuousScroll,
+      pageBy,
+      scrollToTop,
+      scrollToBottom,
+      stopAllScrolling,
+    ],
+  );
 
   useEffect(() => {
     syncVisibleRange();
@@ -320,4 +367,7 @@ export default function PdfCanvasViewer({
       </div>
     </PdfViewerErrorBoundary>
   );
-}
+  },
+);
+
+export default PdfCanvasViewer;
