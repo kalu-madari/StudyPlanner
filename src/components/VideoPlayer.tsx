@@ -1,7 +1,16 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { useAppStore } from '../stores/appStore';
-import { formatDuration, calcProgress, getDisplayName } from '../utils/helpers';
-import PdfViewer from './PdfViewer';
+import { useLatestRef } from '../hooks/useLatestRef';
+import { formatDuration, calcProgress, getDisplayName, getBaseName } from '../utils/helpers';
+import {
+  isEditableTarget,
+  hasBlockingModifier,
+  isPrimaryAccel,
+  isPrimaryOpenSearchShortcut,
+  routePdfNavigationKeyDown,
+  routePdfNavigationKeyUp,
+} from '../utils/keyboard';
+import PdfViewer, { type PdfCanvasViewerHandle } from './PdfViewer';
 import type { FileEntry, LayoutMode } from '../types';
 import {
   ArrowLeft, ArrowLeftRight, Play, Pause, Volume2, VolumeX, Maximize,
@@ -32,6 +41,7 @@ export default function VideoPlayer() {
   const { videoPlayer, closeVideo, courseFiles, openVideo } = useAppStore();
 
   const videoRef = useRef<HTMLVideoElement>(null);
+  const pdfViewerRef = useRef<PdfCanvasViewerHandle | null>(null);
   const progressRef = useRef<HTMLDivElement>(null);
   const controlsTimeoutRef = useRef<ReturnType<typeof setTimeout>>();
   const saveIntervalRef = useRef<ReturnType<typeof setInterval>>();
@@ -73,7 +83,10 @@ export default function VideoPlayer() {
   const [isGlobalDragging, setIsGlobalDragging] = useState(false);
 
   const fileEntry = videoPlayer?.fileEntry;
+  const fileEntryId = fileEntry?.id;
   const siblingPdfs = videoPlayer?.siblingPdfs || [];
+  const videoPlayerRef = useLatestRef(videoPlayer);
+  const isCompletedRef = useLatestRef(isCompleted);
 
   // Playlist Navigation
   const courseId = videoPlayer?.courseId;
@@ -85,43 +98,48 @@ export default function VideoPlayer() {
   const folderVideos = playlist.filter(v => v.parent_path === fileEntry?.parent_path && v.id !== fileEntry?.id);
   const otherPdfs = siblingPdfs.filter(p => p.id !== activePdf?.id);
 
-  const playNext = useCallback(() => {
-    if (hasNext && courseId) openVideo(playlist[currentIndex + 1], courseId);
-  }, [hasNext, courseId, playlist, currentIndex, openVideo]);
-
-  const playPrev = useCallback(() => {
-    if (hasPrev && courseId) openVideo(playlist[currentIndex - 1], courseId);
-  }, [hasPrev, courseId, playlist, currentIndex, openVideo]);
-
-  // Load video URL
+  // Load video URL and reset per-video state strictly on video switch
   useEffect(() => {
-    if (fileEntry) {
-      window.electronAPI.getVideoUrl(fileEntry.file_path).then(url => {
-        setVideoUrl(url);
-      });
+    const vp = videoPlayerRef.current;
+    const entry = vp?.fileEntry;
+    if (!entry) return;
 
-      // Auto-select PDF if only one or if there's an exact match
-      if (!activePdf) {
-        const getBaseName = (pathStr: string) => {
-          const parts = pathStr.split(/[\\/]/);
-          return parts[parts.length - 1].replace(/\.[^/.]+$/, '');
-        };
-        const videoBaseName = getBaseName(fileEntry.file_path);
-        const primaryPdf = siblingPdfs.find(pdf => getBaseName(pdf.file_path) === videoBaseName);
-        
-        if (primaryPdf) {
-          setActivePdf(primaryPdf);
-        } else if (siblingPdfs.length === 1) {
-          setActivePdf(siblingPdfs[0]);
-        }
-      }
+    let cancelled = false;
+    setVideoUrl('');
+    pdfViewerRef.current?.stopAllScrolling();
+
+    window.electronAPI.getVideoUrl(entry.file_path).then((url) => {
+      if (!cancelled) setVideoUrl(url);
+    }).catch((err) => {
+      if (!cancelled) console.error('Failed to load video URL:', err);
+    });
+
+    const siblings = vp.siblingPdfs ?? [];
+    const videoBaseName = getBaseName(entry.file_path);
+    const primaryPdf = siblings.find((pdf) => getBaseName(pdf.file_path) === videoBaseName);
+    const nextActivePdf = vp.initialPdf ?? primaryPdf ?? (siblings.length === 1 ? siblings[0] : null);
+
+    setActivePdf(nextActivePdf);
+    setLayoutMode(vp.initialLayout ?? 'none');
+    setIsPopupMinimized(false);
+    setIsCompleted(entry.is_completed === 1);
+    setShowCompletionModal(false);
+    setReminderTitle('');
+    setSelectedReminders(new Set());
+    setCurrentTime(0);
+    setDuration(0);
+    setShowLayoutMenu(false);
+    setShowPdfSelector(false);
+    setShowVideoSelector(false);
+    setShowSpeedMenu(false);
+    if (vp.initialVideoFirst !== undefined) {
+      setIsVideoFirst(vp.initialVideoFirst);
     }
 
     return () => {
-      if (saveIntervalRef.current) clearInterval(saveIntervalRef.current);
-      if (controlsTimeoutRef.current) clearTimeout(controlsTimeoutRef.current);
+      cancelled = true;
     };
-  }, [fileEntry]);
+  }, [fileEntryId]);
 
   // Global drag listeners for Popup and Custom Divider
   useEffect(() => {
@@ -176,11 +194,54 @@ export default function VideoPlayer() {
     document.body.style.cursor = customDirection === 'horizontal' ? 'col-resize' : 'row-resize';
   };
 
-  // Save progress every 5s
+  const saveProgress = useCallback(async () => {
+    const currentEntry = videoPlayerRef.current?.fileEntry;
+    const video = videoRef.current;
+    if (!currentEntry || !video) return;
+    const savedFileId = currentEntry.id;
+    if (video.currentTime > 0 && Number.isFinite(video.duration) && video.duration > 0) {
+      const result = await window.electronAPI.updateVideoProgress(savedFileId, video.currentTime, video.duration);
+      if (result.isCompleted && videoPlayerRef.current?.fileEntry?.id === savedFileId && !isCompletedRef.current) {
+        setIsCompleted(true);
+        window.electronAPI.showNotification('✅ Video Completed!', `You finished watching "${getDisplayName(currentEntry)}"`);
+      }
+    }
+  }, [videoPlayerRef, isCompletedRef]);
+
+  const saveProgressRef = useLatestRef(saveProgress);
+
+  const switchToVideo = useCallback(async (nextVideo: FileEntry) => {
+    pdfViewerRef.current?.stopAllScrolling();
+    await saveProgress();
+    if (courseId) await openVideo(nextVideo, courseId);
+  }, [courseId, openVideo, saveProgress]);
+
+  const playNext = useCallback(() => {
+    if (hasNext) void switchToVideo(playlist[currentIndex + 1]);
+  }, [hasNext, playlist, currentIndex, switchToVideo]);
+
+  const playPrev = useCallback(() => {
+    if (hasPrev) void switchToVideo(playlist[currentIndex - 1]);
+  }, [hasPrev, playlist, currentIndex, switchToVideo]);
+
+  // Save progress every 5s (keep alive across video switches; clear only on unmount)
   useEffect(() => {
-    saveIntervalRef.current = setInterval(() => { saveProgress(); }, 5000);
-    return () => { if (saveIntervalRef.current) clearInterval(saveIntervalRef.current); };
+    saveIntervalRef.current = setInterval(() => {
+      void saveProgressRef.current();
+    }, 5000);
+    return () => {
+      if (saveIntervalRef.current) clearInterval(saveIntervalRef.current);
+      if (controlsTimeoutRef.current) clearTimeout(controlsTimeoutRef.current);
+    };
   }, []);
+
+  // Re-apply playbackRate onto <video> across rate updates and src swaps
+  useEffect(() => {
+    if (videoRef.current) {
+      videoRef.current.playbackRate = playbackRate;
+      videoRef.current.defaultPlaybackRate = playbackRate;
+    }
+  }, [playbackRate, videoUrl]);
 
   useEffect(() => {
     const checkFs = async () => {
@@ -190,23 +251,15 @@ export default function VideoPlayer() {
     checkFs();
   }, []);
 
-  const saveProgress = useCallback(async () => {
-    if (!fileEntry || !videoRef.current) return;
-    const video = videoRef.current;
-    if (video.currentTime > 0 && video.duration > 0) {
-      const result = await window.electronAPI.updateVideoProgress(fileEntry.id, video.currentTime, video.duration);
-      if (result.isCompleted && !isCompleted) {
-        setIsCompleted(true);
-        window.electronAPI.showNotification('✅ Video Completed!', `You finished watching "${getDisplayName(fileEntry)}"`);
-      }
-    }
-  }, [fileEntry, isCompleted]);
-
   const handleLoadedMetadata = () => {
     if (!videoRef.current || !fileEntry) return;
     const video = videoRef.current;
     setDuration(video.duration);
     window.electronAPI.setVideoDuration(fileEntry.id, video.duration);
+    video.playbackRate = playbackRate;
+    video.defaultPlaybackRate = playbackRate;
+    video.volume = volume;
+    video.muted = isMuted;
     if (fileEntry.watched_seconds > 0 && fileEntry.watched_seconds < video.duration * 0.98) {
       video.currentTime = fileEntry.watched_seconds;
     }
@@ -217,7 +270,11 @@ export default function VideoPlayer() {
   const handleEnded = async () => {
     setIsPlaying(false);
     if (fileEntry) {
-      await window.electronAPI.updateVideoProgress(fileEntry.id, duration, duration);
+      const video = videoRef.current;
+      const dur = video && Number.isFinite(video.duration) && video.duration > 0 ? video.duration : duration;
+      if (dur > 0) {
+        await window.electronAPI.updateVideoProgress(fileEntry.id, dur, dur);
+      }
       setIsCompleted(true);
       window.electronAPI.showNotification('✅ Video Completed!', `You finished watching "${getDisplayName(fileEntry)}"`);
     }
@@ -235,6 +292,25 @@ export default function VideoPlayer() {
     setIsMuted(!isMuted);
   };
 
+  const adjustVolume = (delta: number) => {
+    const video = videoRef.current;
+    const next = Math.round(Math.max(0, Math.min(1, volume + delta)) * 100) / 100;
+    if (video) {
+      video.volume = next;
+      if (delta > 0 && next > 0 && (isMuted || video.muted)) {
+        video.muted = false;
+        setIsMuted(false);
+      } else if (next === 0 && !video.muted) {
+        video.muted = true;
+        setIsMuted(true);
+      }
+    } else {
+      if (delta > 0 && next > 0 && isMuted) setIsMuted(false);
+      else if (next === 0 && !isMuted) setIsMuted(true);
+    }
+    setVolume(next);
+  };
+
   const handleVolumeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const vol = parseFloat(e.target.value);
     if (videoRef.current) { videoRef.current.volume = vol; setVolume(vol); setIsMuted(vol === 0); }
@@ -249,7 +325,10 @@ export default function VideoPlayer() {
 
   const skip = (seconds: number) => {
     if (!videoRef.current) return;
-    videoRef.current.currentTime = Math.max(0, Math.min(duration, videoRef.current.currentTime + seconds));
+    const video = videoRef.current;
+    const dur = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : duration;
+    const target = video.currentTime + seconds;
+    video.currentTime = dur > 0 ? Math.max(0, Math.min(dur, target)) : Math.max(0, target);
   };
 
   const handleToggleFullscreen = async () => {
@@ -264,6 +343,7 @@ export default function VideoPlayer() {
   };
 
   const handleBack = async () => {
+    pdfViewerRef.current?.stopAllScrolling();
     await saveProgress();
     
     // Check if we just completed it or are very close
@@ -278,8 +358,17 @@ export default function VideoPlayer() {
   };
 
   const handleSetPlaybackRate = (rate: number) => {
-    if (videoRef.current) { videoRef.current.playbackRate = rate; setPlaybackRate(rate); }
+    const next = Math.round(Math.max(0.5, Math.min(2, rate)) * 100) / 100;
+    if (videoRef.current) {
+      videoRef.current.playbackRate = next;
+      videoRef.current.defaultPlaybackRate = next;
+    }
+    setPlaybackRate(next);
     setShowSpeedMenu(false);
+  };
+
+  const adjustPlaybackRate = (delta: number) => {
+    handleSetPlaybackRate(playbackRate + delta);
   };
 
   const openPdfInLayout = (pdf: FileEntry, mode: LayoutMode) => {
@@ -293,10 +382,6 @@ export default function VideoPlayer() {
   const handlePdfButtonClick = () => {
     if (siblingPdfs.length === 0) return;
     
-    const getBaseName = (pathStr: string) => {
-      const parts = pathStr.split(/[\\/]/);
-      return parts[parts.length - 1].replace(/\.[^/.]+$/, '');
-    };
     const videoBaseName = fileEntry?.file_path ? getBaseName(fileEntry.file_path) : '';
     const primaryPdf = siblingPdfs.find(pdf => getBaseName(pdf.file_path) === videoBaseName);
 
@@ -323,13 +408,10 @@ export default function VideoPlayer() {
     
     if (activePdf) {
       setLayoutMode(mode);
+      setIsPopupMinimized(false);
       return;
     }
     
-    const getBaseName = (pathStr: string) => {
-      const parts = pathStr.split(/[\\/]/);
-      return parts[parts.length - 1].replace(/\.[^/.]+$/, '');
-    };
     const videoBaseName = fileEntry?.file_path ? getBaseName(fileEntry.file_path) : '';
     const primaryPdf = siblingPdfs.find(pdf => getBaseName(pdf.file_path) === videoBaseName);
     
@@ -338,45 +420,155 @@ export default function VideoPlayer() {
     setIsPopupMinimized(false);
   };
 
-  // Keyboard
-  const handleKeyDown = useCallback((e: KeyboardEvent) => {
-    // Don't intercept if PDF viewer has focus
-    if ((e.target as HTMLElement)?.closest('.pdf-viewer-container')) return;
+  // Centralized document keyboard router (useLatestRef prevents stale closures & churn)
+  const handleDocumentKeyDown = (e: KeyboardEvent) => {
+    if (!fileEntry) return;
+    const isPdfActive = layoutMode !== 'none' && !!activePdf && !isPopupMinimized;
+    const key = e.key.toLowerCase();
 
-    switch (e.key.toLowerCase()) {
-      case ' ': case 'k': e.preventDefault(); togglePlay(); break;
-      case 'arrowleft': case 'j': skip(-10); break;
-      case 'arrowright': case 'l': skip(10); break;
-      case 'h': skip(-30); break;
-      case ';': skip(30); break;
-      case 'n': if (hasNext) playNext(); break;
-      case 'p': 
-        if (e.ctrlKey && e.shiftKey) { e.preventDefault(); autoOpenPdfMode('popup'); }
-        else if (e.ctrlKey) { e.preventDefault(); handlePdfButtonClick(); }
-        else if (hasPrev) playPrev();
+    // 1. Ctrl+F / Cmd+F opens PDF search stub (even from editable inputs)
+    if (!showCompletionModal && isPdfActive && isPrimaryOpenSearchShortcut(e)) {
+      e.preventDefault();
+      pdfViewerRef.current?.openSearch();
+      return;
+    }
+
+    // 2. Escape hierarchy (runs even from completion-modal input)
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      if (showCompletionModal) {
+        setShowCompletionModal(false);
+      } else if (isPdfActive && pdfViewerRef.current?.closeSearch()) {
+        // Search bar closed
+      } else if (showLayoutMenu || showPdfSelector || showVideoSelector || showSpeedMenu) {
+        setShowLayoutMenu(false);
+        setShowPdfSelector(false);
+        setShowVideoSelector(false);
+        setShowSpeedMenu(false);
+      } else if (layoutMode !== 'none') {
+        pdfViewerRef.current?.stopAllScrolling();
+        setLayoutMode('none');
+        setIsPopupMinimized(false);
+      } else {
+        void handleBack();
+      }
+      return;
+    }
+
+    // 3. Block single-key shortcuts inside completion modal or editable targets
+    if (showCompletionModal || isEditableTarget(e.target)) return;
+
+    // 4. Modifier chords (never fall through to single-key shortcuts)
+    if (hasBlockingModifier(e)) {
+      if (isPrimaryAccel(e) && e.shiftKey && key === 'p') {
+        e.preventDefault();
+        autoOpenPdfMode('popup');
+      } else if (isPrimaryAccel(e) && !e.shiftKey && key === 'p') {
+        e.preventDefault();
+        handlePdfButtonClick();
+      } else if (isPrimaryAccel(e) && e.shiftKey && key === 'c') {
+        e.preventDefault();
+        autoOpenPdfMode('custom');
+      }
+      return;
+    }
+
+    // 5. PDF navigation keys (ArrowUp/ArrowDown/PageUp/PageDown/Home/End)
+    if (isPdfActive && routePdfNavigationKeyDown(e, pdfViewerRef.current)) {
+      return;
+    }
+
+    // 6. Volume keys (Shift+Arrow when PDF visible; plain Arrow otherwise)
+    if (isPdfActive) {
+      if (e.shiftKey && e.key === 'ArrowUp') {
+        e.preventDefault();
+        adjustVolume(0.1);
+        return;
+      }
+      if (e.shiftKey && e.key === 'ArrowDown') {
+        e.preventDefault();
+        adjustVolume(-0.1);
+        return;
+      }
+    } else {
+      if (!e.shiftKey && e.key === 'ArrowUp') {
+        e.preventDefault();
+        adjustVolume(0.1);
+        return;
+      }
+      if (!e.shiftKey && e.key === 'ArrowDown') {
+        e.preventDefault();
+        adjustVolume(-0.1);
+        return;
+      }
+    }
+
+    // 7. Speed keys ([ / ])
+    if (!e.shiftKey && e.key === '[') {
+      e.preventDefault();
+      adjustPlaybackRate(-0.25);
+      return;
+    }
+    if (!e.shiftKey && e.key === ']') {
+      e.preventDefault();
+      adjustPlaybackRate(0.25);
+      return;
+    }
+
+    // 8. Bare single-key video shortcuts (guard !e.shiftKey; preserve CapsLock folding)
+    if (e.shiftKey) return;
+    switch (key) {
+      case ' ':
+      case 'k':
+        e.preventDefault();
+        togglePlay();
         break;
-      case 'c':
-        if (e.ctrlKey && e.shiftKey) { e.preventDefault(); autoOpenPdfMode('custom'); }
+      case 'arrowleft':
+      case 'j':
+        skip(-10);
         break;
-      case 'arrowup':
-        if (videoRef.current) { const nv = Math.min(1, volume + 0.1); videoRef.current.volume = nv; setVolume(nv); }
+      case 'arrowright':
+      case 'l':
+        skip(10);
         break;
-      case 'arrowdown':
-        if (videoRef.current) { const nv = Math.max(0, volume - 0.1); videoRef.current.volume = nv; setVolume(nv); }
+      case 'h':
+        skip(-30);
         break;
-      case 'm': toggleMute(); break;
-      case 'f': handleToggleFullscreen(); break;
-      case 'escape':
-        if (layoutMode !== 'none') { setLayoutMode('none'); setIsPopupMinimized(false); }
-        else { handleBack(); }
+      case ';':
+        skip(30);
+        break;
+      case 'n':
+        if (hasNext) void switchToVideo(playlist[currentIndex + 1]);
+        break;
+      case 'p':
+        if (hasPrev) void switchToVideo(playlist[currentIndex - 1]);
+        break;
+      case 'm':
+        toggleMute();
+        break;
+      case 'f':
+        void handleToggleFullscreen();
         break;
     }
-  }, [isPlaying, volume, isMuted, layoutMode]);
+  };
+
+  const handleDocumentKeyUp = (e: KeyboardEvent) => {
+    routePdfNavigationKeyUp(e, pdfViewerRef.current);
+  };
+
+  const keyDownHandlerRef = useLatestRef(handleDocumentKeyDown);
+  const keyUpHandlerRef = useLatestRef(handleDocumentKeyUp);
 
   useEffect(() => {
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [handleKeyDown]);
+    const onKeyDown = (e: KeyboardEvent) => keyDownHandlerRef.current(e);
+    const onKeyUp = (e: KeyboardEvent) => keyUpHandlerRef.current(e);
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('keyup', onKeyUp);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('keyup', onKeyUp);
+    };
+  }, []);
 
   if (!fileEntry) return null;
 
@@ -440,7 +632,7 @@ export default function VideoPlayer() {
     >
       <video
         ref={videoRef}
-        src={videoUrl}
+        src={videoUrl || undefined}
         className="w-full h-full object-contain"
         onLoadedMetadata={handleLoadedMetadata}
         onTimeUpdate={handleTimeUpdate}
@@ -480,7 +672,7 @@ export default function VideoPlayer() {
                   <div className="px-3 py-2 border-b border-sp-border text-xs text-sp-text-secondary font-medium">Other Videos</div>
                   <div className="max-h-[300px] overflow-y-auto">
                     {folderVideos.map((video) => (
-                      <button key={video.id} onClick={() => { if (courseId) openVideo(video, courseId); setShowVideoSelector(false); }}
+                      <button key={video.id} onClick={() => { void switchToVideo(video); setShowVideoSelector(false); }}
                         className="w-full flex items-center gap-2 px-3 py-2 text-sm text-sp-text hover:bg-sp-surface-2 transition-colors text-left">
                         <Play size={14} className="text-accent-main shrink-0" />
                         <span className="truncate">{getDisplayName(video)}</span>
@@ -495,7 +687,7 @@ export default function VideoPlayer() {
           {/* PDF Button */}
           <div className="relative flex items-center gap-2">
           {isPdfVisible && (
-            <button onClick={() => { setLayoutMode('none'); setIsPopupMinimized(false); }} className="flex items-center gap-1 px-2 py-1.5 rounded-lg bg-red-500/30 hover:bg-red-500/50 text-white transition-colors text-sm">
+            <button onClick={() => { pdfViewerRef.current?.stopAllScrolling(); setLayoutMode('none'); setIsPopupMinimized(false); }} className="flex items-center gap-1 px-2 py-1.5 rounded-lg bg-red-500/30 hover:bg-red-500/50 text-white transition-colors text-sm">
               <X size={14} />
               Close PDF
             </button>
@@ -609,7 +801,7 @@ export default function VideoPlayer() {
           <div className="flex items-center gap-2">
             {/* Speed */}
             <div className="relative">
-              <button onClick={() => setShowSpeedMenu(!showSpeedMenu)} className="px-2 py-1 rounded text-white text-xs hover:bg-white/10">{playbackRate}x</button>
+              <button onClick={() => setShowSpeedMenu(!showSpeedMenu)} className="px-2 py-1 rounded text-white text-xs hover:bg-white/10" title="Playback Speed ([ / ])">{playbackRate}x</button>
               {showSpeedMenu && (
                 <div className="absolute bottom-full right-0 mb-2 bg-sp-surface border border-sp-border rounded-lg shadow-xl py-1 min-w-[70px]">
                   {[0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map(r => (
@@ -659,7 +851,7 @@ export default function VideoPlayer() {
             <button
               type="button"
               onMouseDown={(e) => e.stopPropagation()}
-              onClick={(e) => { e.stopPropagation(); setLayoutMode('none'); setIsPopupMinimized(false); }}
+              onClick={(e) => { e.stopPropagation(); pdfViewerRef.current?.stopAllScrolling(); setLayoutMode('none'); setIsPopupMinimized(false); }}
               className="p-1 rounded hover:bg-sp-bg text-sp-danger cursor-pointer"
               title="Close PDF"
             >
@@ -690,9 +882,10 @@ export default function VideoPlayer() {
           }}
         >
           <PdfViewer 
+            ref={pdfViewerRef}
             pdfEntry={activePdf} 
-            onClose={() => { setLayoutMode('none'); setIsPopupMinimized(false); }} 
-            onMinimize={() => setIsPopupMinimized(true)}
+            onClose={() => { pdfViewerRef.current?.stopAllScrolling(); setLayoutMode('none'); setIsPopupMinimized(false); }} 
+            onMinimize={() => { pdfViewerRef.current?.stopAllScrolling(); setIsPopupMinimized(true); }}
             onDragStart={handlePopupDragStart}
           />
         </div>
@@ -714,7 +907,7 @@ export default function VideoPlayer() {
         borderLeft: layout.dir === 'row' ? '1px solid #2e2e44' : undefined,
         borderTop: layout.dir === 'col' ? '1px solid #2e2e44' : undefined,
       }}>
-        <PdfViewer pdfEntry={activePdf} onClose={() => setLayoutMode('none')} layoutDir={layout.dir} />
+        <PdfViewer ref={pdfViewerRef} pdfEntry={activePdf} onClose={() => { pdfViewerRef.current?.stopAllScrolling(); setLayoutMode('none'); }} layoutDir={layout.dir} />
       </div>
     );
   };
