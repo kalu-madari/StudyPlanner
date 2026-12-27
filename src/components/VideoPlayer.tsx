@@ -9,6 +9,8 @@ import {
   isPrimaryOpenSearchShortcut,
   routePdfNavigationKeyDown,
   routePdfNavigationKeyUp,
+  routePdfZoomAccelKeyDown,
+  routePdfBareZoomKeyDown,
 } from '../utils/keyboard';
 import PdfViewer, { type PdfCanvasViewerHandle } from './PdfViewer';
 import type { FileEntry, LayoutMode } from '../types';
@@ -35,6 +37,46 @@ const LAYOUT_PRESETS: LayoutPreset[] = [
   { id: 'popup', label: 'Pop-up', icon: '🔲', group: 'Overlay' },
   { id: 'custom', label: 'Custom Slider', icon: '⇔', group: 'Custom' },
 ];
+
+const POPUP_MIN_W = 300;
+const POPUP_MIN_H = 200;
+const POPUP_HEADER_H = 40;
+const POPUP_MINIMIZED_W = 280;
+
+function clampPopupSize(
+  size: { w: number; h: number },
+  viewportW: number,
+  viewportH: number,
+): { w: number; h: number } {
+  const maxW = Math.max(POPUP_MIN_W, Math.floor(viewportW * 0.9));
+  const maxH = Math.max(POPUP_MIN_H, Math.floor(viewportH * 0.9));
+  const rawW = Number.isFinite(size.w) ? size.w : POPUP_MIN_W;
+  const rawH = Number.isFinite(size.h) ? size.h : POPUP_MIN_H;
+  return {
+    w: Math.round(Math.max(POPUP_MIN_W, Math.min(maxW, rawW))),
+    h: Math.round(Math.max(POPUP_MIN_H, Math.min(maxH, rawH))),
+  };
+}
+
+function clampPopupPos(
+  pos: { x: number; y: number },
+  size: { w: number; h: number },
+  viewportW: number,
+  viewportH: number,
+  isMinimized = false,
+): { x: number; y: number } {
+  const effectiveW = isMinimized
+    ? Math.min(POPUP_MINIMIZED_W, viewportW)
+    : Math.min(size.w, viewportW);
+  const maxX = Math.max(0, viewportW - effectiveW);
+  const maxY = Math.max(0, viewportH - POPUP_HEADER_H);
+  const rawX = Number.isFinite(pos.x) ? pos.x : 0;
+  const rawY = Number.isFinite(pos.y) ? pos.y : 0;
+  return {
+    x: Math.round(Math.max(0, Math.min(maxX, rawX))),
+    y: Math.round(Math.max(0, Math.min(maxY, rawY))),
+  };
+}
 
 
 export default function VideoPlayer() {
@@ -72,15 +114,49 @@ export default function VideoPlayer() {
   const [isVideoFirst, setIsVideoFirst] = useState(videoPlayer?.initialVideoFirst ?? true);
   
   // Popup window states
-  const [popupPos, setPopupPos] = useState({ x: window.innerWidth - 420, y: 80 });
-  const [popupSize, setPopupSize] = useState({ w: 400, h: Math.min(600, window.innerHeight - 160) });
+  const [popupSize, setPopupSize] = useState(() =>
+    clampPopupSize(
+      { w: 400, h: Math.min(600, window.innerHeight - 160) },
+      window.innerWidth,
+      window.innerHeight,
+    ),
+  );
+  const [popupPos, setPopupPos] = useState(() => {
+    const initialSize = clampPopupSize(
+      { w: 400, h: Math.min(600, window.innerHeight - 160) },
+      window.innerWidth,
+      window.innerHeight,
+    );
+    return clampPopupPos(
+      { x: window.innerWidth - 420, y: 80 },
+      initialSize,
+      window.innerWidth,
+      window.innerHeight,
+      false,
+    );
+  });
   const [isPopupMinimized, setIsPopupMinimized] = useState(false);
+  const popupSizeRef = useLatestRef(popupSize);
+  const isPopupMinimizedRef = useLatestRef(isPopupMinimized);
   const isPopupDragging = useRef(false);
   const popupDragOffset = useRef({ x: 0, y: 0 });
+  const isPopupResizing = useRef(false);
+  const popupResizeStart = useRef({ w: 0, h: 0, x: 0, y: 0 });
 
   // Custom Divider Drag State
   const isDividerDragging = useRef(false);
   const [isGlobalDragging, setIsGlobalDragging] = useState(false);
+  const [dragCursor, setDragCursor] = useState('');
+
+  const restorePopup = useCallback(() => {
+    const nextSize = clampPopupSize(popupSizeRef.current, window.innerWidth, window.innerHeight);
+    setPopupSize((prev) => (prev.w === nextSize.w && prev.h === nextSize.h ? prev : nextSize));
+    setPopupPos((prev) => {
+      const next = clampPopupPos(prev, nextSize, window.innerWidth, window.innerHeight, false);
+      return prev.x === next.x && prev.y === next.y ? prev : next;
+    });
+    setIsPopupMinimized(false);
+  }, [popupSizeRef]);
 
   const fileEntry = videoPlayer?.fileEntry;
   const fileEntryId = fileEntry?.id;
@@ -119,9 +195,14 @@ export default function VideoPlayer() {
     const primaryPdf = siblings.find((pdf) => getBaseName(pdf.file_path) === videoBaseName);
     const nextActivePdf = vp.initialPdf ?? primaryPdf ?? (siblings.length === 1 ? siblings[0] : null);
 
+    const nextLayout = vp.initialLayout ?? 'none';
     setActivePdf(nextActivePdf);
-    setLayoutMode(vp.initialLayout ?? 'none');
-    setIsPopupMinimized(false);
+    setLayoutMode(nextLayout);
+    if (nextLayout === 'popup') {
+      restorePopup();
+    } else {
+      setIsPopupMinimized(false);
+    }
     setIsCompleted(entry.is_completed === 1);
     setShowCompletionModal(false);
     setReminderTitle('');
@@ -141,13 +222,34 @@ export default function VideoPlayer() {
     };
   }, [fileEntryId]);
 
-  // Global drag listeners for Popup and Custom Divider
+  // Global drag/resize listeners for Popup and Custom Divider
   useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
       if (isPopupDragging.current) {
-        setPopupPos({
-          x: e.clientX - popupDragOffset.current.x,
-          y: e.clientY - popupDragOffset.current.y
+        const nextPos = clampPopupPos(
+          {
+            x: e.clientX - popupDragOffset.current.x,
+            y: e.clientY - popupDragOffset.current.y,
+          },
+          popupSizeRef.current,
+          window.innerWidth,
+          window.innerHeight,
+          isPopupMinimizedRef.current,
+        );
+        setPopupPos((prev) => (prev.x === nextPos.x && prev.y === nextPos.y ? prev : nextPos));
+      } else if (isPopupResizing.current) {
+        const nextSize = clampPopupSize(
+          {
+            w: popupResizeStart.current.w + (e.clientX - popupResizeStart.current.x),
+            h: popupResizeStart.current.h + (e.clientY - popupResizeStart.current.y),
+          },
+          window.innerWidth,
+          window.innerHeight,
+        );
+        setPopupSize((prev) => (prev.w === nextSize.w && prev.h === nextSize.h ? prev : nextSize));
+        setPopupPos((prev) => {
+          const nextPos = clampPopupPos(prev, nextSize, window.innerWidth, window.innerHeight, false);
+          return prev.x === nextPos.x && prev.y === nextPos.y ? prev : nextPos;
         });
       } else if (isDividerDragging.current) {
         const isHz = customDirection === 'horizontal';
@@ -163,35 +265,87 @@ export default function VideoPlayer() {
       }
     };
 
-    const handleMouseUp = () => {
+    const handlePointerEnd = () => {
+      if (!isPopupDragging.current && !isPopupResizing.current && !isDividerDragging.current) {
+        return;
+      }
       isPopupDragging.current = false;
+      isPopupResizing.current = false;
       isDividerDragging.current = false;
       setIsGlobalDragging(false);
+      setDragCursor('');
       document.body.style.cursor = '';
     };
 
     window.addEventListener('mousemove', handleMouseMove);
-    window.addEventListener('mouseup', handleMouseUp);
+    window.addEventListener('mouseup', handlePointerEnd);
+    window.addEventListener('blur', handlePointerEnd);
     return () => {
       window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseup', handleMouseUp);
+      window.removeEventListener('mouseup', handlePointerEnd);
+      window.removeEventListener('blur', handlePointerEnd);
+      document.body.style.cursor = '';
     };
-  }, [customDirection]);
+  }, [customDirection, popupSizeRef, isPopupMinimizedRef]);
+
+  // Re-clamp popup dimensions and coordinates whenever the Electron window resizes
+  useEffect(() => {
+    const handleWindowResize = () => {
+      const nextSize = clampPopupSize(
+        popupSizeRef.current,
+        window.innerWidth,
+        window.innerHeight,
+      );
+      setPopupSize((prev) => (prev.w === nextSize.w && prev.h === nextSize.h ? prev : nextSize));
+      setPopupPos((prev) => {
+        const nextPos = clampPopupPos(
+          prev,
+          nextSize,
+          window.innerWidth,
+          window.innerHeight,
+          isPopupMinimizedRef.current,
+        );
+        return prev.x === nextPos.x && prev.y === nextPos.y ? prev : nextPos;
+      });
+    };
+
+    window.addEventListener('resize', handleWindowResize);
+    return () => window.removeEventListener('resize', handleWindowResize);
+  }, [popupSizeRef, isPopupMinimizedRef]);
 
   const handlePopupDragStart = (e: React.MouseEvent) => {
     isPopupDragging.current = true;
     setIsGlobalDragging(true);
+    setDragCursor('grabbing');
+    document.body.style.cursor = 'grabbing';
     popupDragOffset.current = {
       x: e.clientX - popupPos.x,
       y: e.clientY - popupPos.y
     };
   };
 
+  const handlePopupResizeStart = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    isPopupResizing.current = true;
+    popupResizeStart.current = {
+      w: popupSizeRef.current.w,
+      h: popupSizeRef.current.h,
+      x: e.clientX,
+      y: e.clientY,
+    };
+    setIsGlobalDragging(true);
+    setDragCursor('nwse-resize');
+    document.body.style.cursor = 'nwse-resize';
+  };
+
   const handleDividerDragStart = (e: React.MouseEvent) => {
     e.preventDefault();
     isDividerDragging.current = true;
     setIsGlobalDragging(true);
-    document.body.style.cursor = customDirection === 'horizontal' ? 'col-resize' : 'row-resize';
+    const cursor = customDirection === 'horizontal' ? 'col-resize' : 'row-resize';
+    setDragCursor(cursor);
+    document.body.style.cursor = cursor;
   };
 
   const saveProgress = useCallback(async () => {
@@ -374,7 +528,11 @@ export default function VideoPlayer() {
   const openPdfInLayout = (pdf: FileEntry, mode: LayoutMode) => {
     setActivePdf(pdf);
     setLayoutMode(mode);
-    setIsPopupMinimized(false);
+    if (mode === 'popup') {
+      restorePopup();
+    } else {
+      setIsPopupMinimized(false);
+    }
     setShowPdfSelector(false);
     setShowLayoutMenu(false);
   };
@@ -406,18 +564,18 @@ export default function VideoPlayer() {
   const autoOpenPdfMode = (mode: LayoutMode) => {
     if (siblingPdfs.length === 0) return;
     
-    if (activePdf) {
-      setLayoutMode(mode);
-      setIsPopupMinimized(false);
-      return;
+    if (!activePdf) {
+      const videoBaseName = fileEntry?.file_path ? getBaseName(fileEntry.file_path) : '';
+      const primaryPdf = siblingPdfs.find(pdf => getBaseName(pdf.file_path) === videoBaseName);
+      setActivePdf(primaryPdf || siblingPdfs[0]);
     }
     
-    const videoBaseName = fileEntry?.file_path ? getBaseName(fileEntry.file_path) : '';
-    const primaryPdf = siblingPdfs.find(pdf => getBaseName(pdf.file_path) === videoBaseName);
-    
-    setActivePdf(primaryPdf || siblingPdfs[0]);
     setLayoutMode(mode);
-    setIsPopupMinimized(false);
+    if (mode === 'popup') {
+      restorePopup();
+    } else {
+      setIsPopupMinimized(false);
+    }
   };
 
   // Centralized document keyboard router (useLatestRef prevents stale closures & churn)
@@ -433,32 +591,46 @@ export default function VideoPlayer() {
       return;
     }
 
-    // 2. Escape hierarchy (runs even from completion-modal input)
+    // 2. Ctrl/Cmd + =, +, -, 0 (and numpad variants) zoom/reset PDF even from inputs
+    if (!showCompletionModal && isPdfActive && routePdfZoomAccelKeyDown(e, pdfViewerRef.current)) {
+      return;
+    }
+
+    // 3. Escape hierarchy (runs even from completion-modal input)
     if (e.key === 'Escape') {
       e.preventDefault();
       if (showCompletionModal) {
         setShowCompletionModal(false);
+      } else if (isPdfActive && pdfViewerRef.current?.cancelPageJump()) {
+        // Layer 1: Jump-to-page edit cancelled
       } else if (isPdfActive && pdfViewerRef.current?.closeSearch()) {
-        // Search bar closed
-      } else if (showLayoutMenu || showPdfSelector || showVideoSelector || showSpeedMenu) {
-        setShowLayoutMenu(false);
-        setShowPdfSelector(false);
-        setShowVideoSelector(false);
-        setShowSpeedMenu(false);
-      } else if (layoutMode !== 'none') {
-        pdfViewerRef.current?.stopAllScrolling();
-        setLayoutMode('none');
-        setIsPopupMinimized(false);
+        // Layer 2: Search bar closed
       } else {
-        void handleBack();
+        const hadHostMenu = showLayoutMenu || showPdfSelector || showVideoSelector || showSpeedMenu;
+        const closedToolbarMenu = isPdfActive ? (pdfViewerRef.current?.closeToolbarMenus() ?? false) : false;
+        if (hadHostMenu || closedToolbarMenu) {
+          // Layer 3: Dismiss host dropdowns and toolbar zoom popover together
+          setShowLayoutMenu(false);
+          setShowPdfSelector(false);
+          setShowVideoSelector(false);
+          setShowSpeedMenu(false);
+        } else if (layoutMode !== 'none') {
+          // Layer 4: Close PDF overlay/split
+          pdfViewerRef.current?.stopAllScrolling();
+          setLayoutMode('none');
+          setIsPopupMinimized(false);
+        } else {
+          // Layer 5: Navigate back
+          void handleBack();
+        }
       }
       return;
     }
 
-    // 3. Block single-key shortcuts inside completion modal or editable targets
+    // 4. Block single-key shortcuts inside completion modal or editable targets
     if (showCompletionModal || isEditableTarget(e.target)) return;
 
-    // 4. Modifier chords (never fall through to single-key shortcuts)
+    // 5. Modifier chords (never fall through to single-key shortcuts)
     if (hasBlockingModifier(e)) {
       if (isPrimaryAccel(e) && e.shiftKey && key === 'p') {
         e.preventDefault();
@@ -473,12 +645,17 @@ export default function VideoPlayer() {
       return;
     }
 
-    // 5. PDF navigation keys (ArrowUp/ArrowDown/PageUp/PageDown/Home/End)
+    // 6. Bare PDF zoom keys (+, =, - and numpad variants)
+    if (isPdfActive && routePdfBareZoomKeyDown(e, pdfViewerRef.current)) {
+      return;
+    }
+
+    // 7. PDF navigation keys (ArrowUp/ArrowDown/PageUp/PageDown/Home/End)
     if (isPdfActive && routePdfNavigationKeyDown(e, pdfViewerRef.current)) {
       return;
     }
 
-    // 6. Volume keys (Shift+Arrow when PDF visible; plain Arrow otherwise)
+    // 8. Volume keys (Shift+Arrow when PDF visible; plain Arrow otherwise)
     if (isPdfActive) {
       if (e.shiftKey && e.key === 'ArrowUp') {
         e.preventDefault();
@@ -503,7 +680,7 @@ export default function VideoPlayer() {
       }
     }
 
-    // 7. Speed keys ([ / ])
+    // 9. Speed keys ([ / ])
     if (!e.shiftKey && e.key === '[') {
       e.preventDefault();
       adjustPlaybackRate(-0.25);
@@ -515,7 +692,7 @@ export default function VideoPlayer() {
       return;
     }
 
-    // 8. Bare single-key video shortcuts (guard !e.shiftKey; preserve CapsLock folding)
+    // 10. Bare single-key video shortcuts (guard !e.shiftKey; preserve CapsLock folding)
     if (e.shiftKey) return;
     switch (key) {
       case ' ':
@@ -840,17 +1017,10 @@ export default function VideoPlayer() {
               top: popupPos.y,
               width: popupSize.w,
               height: popupSize.h,
-              resize: 'both',
-              minWidth: 300,
-              minHeight: 200,
+              minWidth: POPUP_MIN_W,
+              minHeight: POPUP_MIN_H,
               maxWidth: '90vw',
               maxHeight: '90vh'
-            }}
-            onMouseUp={(e) => {
-              if (isPopupMinimized) return;
-              // Update size after resize via CSS resize handle
-              const el = e.currentTarget;
-              setPopupSize({ w: el.offsetWidth, h: el.offsetHeight });
             }}
           >
             <PdfViewer
@@ -860,6 +1030,19 @@ export default function VideoPlayer() {
               onMinimize={() => { pdfViewerRef.current?.stopAllScrolling(); setIsPopupMinimized(true); }}
               onDragStart={handlePopupDragStart}
             />
+            {!isPopupMinimized && (
+              <div
+                role="separator"
+                aria-label="Resize PDF popup"
+                title="Resize PDF Popup"
+                onMouseDown={handlePopupResizeStart}
+                className="absolute bottom-0 right-0 z-50 flex h-4 w-4 cursor-nwse-resize items-end justify-end p-0.5 text-zinc-400/80 hover:text-zinc-700"
+              >
+                <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" className="pointer-events-none">
+                  <path d="M9 1L1 9M9 5L5 9" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" />
+                </svg>
+              </div>
+            )}
           </div>
 
           {isPopupMinimized && (
@@ -867,14 +1050,14 @@ export default function VideoPlayer() {
               className="absolute z-50 flex items-center gap-2 bg-sp-surface border border-sp-border shadow-xl rounded-lg px-4 py-2 cursor-move hover:bg-sp-surface-2 transition-colors"
               style={{ left: popupPos.x, top: popupPos.y }}
               onMouseDown={handlePopupDragStart}
-              onDoubleClick={() => setIsPopupMinimized(false)}
+              onDoubleClick={restorePopup}
             >
               <FileText size={16} className="text-accent-main" />
               <span className="text-sm font-medium select-none truncate max-w-[150px]">{getDisplayName(activePdf)}</span>
               <button
                 type="button"
                 onMouseDown={(e) => e.stopPropagation()}
-                onClick={(e) => { e.stopPropagation(); setIsPopupMinimized(false); }}
+                onClick={(e) => { e.stopPropagation(); restorePopup(); }}
                 className="p-1 ml-2 rounded hover:bg-sp-bg cursor-pointer"
                 title="Restore PDF"
               >
@@ -1049,7 +1232,7 @@ export default function VideoPlayer() {
     <div className="h-full w-full bg-black relative select-none overflow-hidden flex"
       style={{ flexDirection: layout.dir === 'row' ? 'row' : 'column' }}
     >
-      {isGlobalDragging && <div className="fixed inset-0 z-[9999]" style={{ cursor: document.body.style.cursor }} />}
+      {isGlobalDragging && <div className="fixed inset-0 z-[9999]" style={{ cursor: dragCursor || document.body.style.cursor }} />}
       {renderCompletionModal()}
       {layoutMode === 'popup' || layoutMode === 'none' ? (
         <>
