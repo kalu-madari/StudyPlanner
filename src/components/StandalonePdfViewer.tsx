@@ -1,7 +1,8 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useAppStore } from '../stores/appStore';
 import { getDisplayName } from '../utils/helpers';
-import { ArrowLeft, Maximize, Minimize, FileText, Play, ChevronDown, SplitSquareHorizontal, PictureInPicture, X } from 'lucide-react';
+import { AlertCircle, ArrowLeft, ChevronDown, FileText, Loader2, Maximize, Minimize, PictureInPicture, Play, RotateCcw, SplitSquareHorizontal, X } from 'lucide-react';
+import PdfCanvasViewer from './pdf/PdfCanvasViewer';
 import type { FileEntry } from '../types';
 
 const VideoPopup = ({ video, onClose }: { video: FileEntry, onClose: () => void }) => {
@@ -151,6 +152,8 @@ const VideoPopup = ({ video, onClose }: { video: FileEntry, onClose: () => void 
 export default function StandalonePdfViewer() {
   const { pdfPlayer, closePdf, courseFiles, openVideo, openPdf } = useAppStore();
   const [pdfUrl, setPdfUrl] = useState('');
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [retryKey, setRetryKey] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(false);
   
   const [showVideoSelector, setShowVideoSelector] = useState(false);
@@ -176,13 +179,40 @@ export default function StandalonePdfViewer() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  const filePath = fileEntry?.file_path;
+
   useEffect(() => {
-    if (fileEntry) {
-      window.electronAPI.getPdfUrl(fileEntry.file_path).then(url => {
-        setPdfUrl(url);
-      });
+    if (!filePath) {
+      setPdfUrl('');
+      setLoadError(null);
+      return;
     }
-  }, [fileEntry]);
+
+    let cancelled = false;
+    setPdfUrl('');
+    setLoadError(null);
+
+    const loadPdf = async () => {
+      try {
+        const url = await window.electronAPI.getPdfUrl(filePath);
+        if (cancelled) return;
+        if (!url) {
+          setLoadError('Could not resolve a URL for this PDF file.');
+          return;
+        }
+        setPdfUrl(url);
+      } catch (err) {
+        console.error('Failed to load PDF:', err);
+        if (!cancelled) {
+          const message = err instanceof Error ? err.message : 'Failed to load PDF file.';
+          setLoadError(message || 'Failed to load PDF file.');
+        }
+      }
+    };
+
+    loadPdf();
+    return () => { cancelled = true; };
+  }, [filePath, retryKey]);
 
   const handleToggleFullscreen = async () => {
     const result = await window.electronAPI.toggleFullscreen();
@@ -205,7 +235,7 @@ export default function StandalonePdfViewer() {
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [handleKeyDown]);
 
-  if (!fileEntry || !pdfUrl) return null;
+  if (!fileEntry) return null;
 
   const courseFilesList = courseId ? courseFiles[courseId] || [] : [];
   const folderVideos = courseFilesList.filter(f => f.file_type === 'video' && f.parent_path === fileEntry.parent_path);
@@ -341,13 +371,39 @@ export default function StandalonePdfViewer() {
             {isFullscreen ? <Minimize size={18} /> : <Maximize size={18} />}
           </button>
         </div>
-      </div>      {/* PDF iframe */}
-      <div className="flex-1 w-full relative">
-        <iframe
-          src={pdfUrl}
-          className="absolute inset-0 w-full h-full border-none"
-          title={getDisplayName(fileEntry)}
-        />
+      </div>
+
+      {/* PDF Viewer */}
+      <div className="flex-1 w-full min-h-0 overflow-hidden relative bg-[#1a1a1d]">
+        {loadError ? (
+          <div className="absolute inset-0 flex items-center justify-center p-6">
+            <div className="flex max-w-md flex-col items-center gap-3 rounded-xl border border-zinc-800 bg-zinc-900/90 p-6 text-center shadow-lg">
+              <AlertCircle className="h-6 w-6 text-red-400" />
+              <h3 className="text-sm font-semibold text-zinc-100">Could not open PDF</h3>
+              <p className="max-w-full truncate text-xs text-zinc-400">{getDisplayName(fileEntry)}</p>
+              <p className="text-xs leading-relaxed text-zinc-400">{loadError}</p>
+              <button
+                type="button"
+                onClick={() => setRetryKey((k) => k + 1)}
+                className="mt-1 inline-flex items-center gap-2 rounded-lg border border-zinc-700 bg-zinc-800 px-3.5 py-1.5 text-xs font-medium text-zinc-100 transition-colors hover:bg-zinc-700"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Retry
+              </button>
+            </div>
+          </div>
+        ) : !pdfUrl ? (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-zinc-400">
+            <Loader2 className="h-6 w-6 animate-spin text-zinc-300" />
+            <p className="text-xs font-medium">Loading PDF...</p>
+          </div>
+        ) : (
+          <PdfCanvasViewer
+            pdfUrl={pdfUrl}
+            fileName={getDisplayName(fileEntry)}
+            initialFitMode="width"
+          />
+        )}
         {popupVideo && <VideoPopup video={popupVideo} onClose={() => setPopupVideo(null)} />}
       </div>
     </div>

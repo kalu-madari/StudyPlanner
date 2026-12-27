@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import type { FileEntry } from '../types';
 import { getDisplayName } from '../utils/helpers';
-import { X, Minimize2 } from 'lucide-react';
+import { AlertCircle, Loader2, Minimize2, RotateCcw, X } from 'lucide-react';
+import PdfCanvasViewer from './pdf/PdfCanvasViewer';
 
 interface PdfViewerProps {
   pdfEntry: FileEntry;
@@ -13,26 +14,37 @@ interface PdfViewerProps {
 
 export default function PdfViewer({ pdfEntry, onClose, onMinimize, onDragStart, layoutDir }: PdfViewerProps) {
   const [pdfUrl, setPdfUrl] = useState('');
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [retryKey, setRetryKey] = useState(0);
 
   // Load PDF url
   useEffect(() => {
     let cancelled = false;
+    setPdfUrl('');
+    setLoadError(null);
+
     const loadPdf = async () => {
       try {
         const url = await window.electronAPI.getPdfUrl(pdfEntry.file_path);
-        if (!cancelled) {
-          // If layout is column (top/bottom split, PDF is wide/short), fit the height. 
-          // If row (left/right split, PDF is tall/narrow), fit the width.
-          const viewHash = layoutDir === 'col' ? '#view=Fit' : '#view=FitH';
-          setPdfUrl(url + viewHash);
+        if (cancelled) return;
+        if (!url) {
+          setLoadError('Could not resolve a URL for this PDF file.');
+          return;
         }
+        setPdfUrl(url);
       } catch (err) {
         console.error('Failed to load PDF:', err);
+        if (!cancelled) {
+          const message = err instanceof Error ? err.message : 'Failed to load PDF file.';
+          setLoadError(message || 'Failed to load PDF file.');
+        }
       }
     };
     loadPdf();
     return () => { cancelled = true; };
-  }, [pdfEntry, layoutDir]);
+  }, [pdfEntry.file_path, retryKey]);
+
+  const displayName = getDisplayName(pdfEntry);
 
   return (
     <div className="flex flex-col w-full h-full bg-sp-bg min-w-0 min-h-0 relative">
@@ -43,8 +55,8 @@ export default function PdfViewer({ pdfEntry, onClose, onMinimize, onDragStart, 
       >
         <div className="flex items-center gap-2 truncate pr-4">
           <span className="text-xl">📄</span>
-          <span className="text-sm font-medium text-sp-text truncate" title={getDisplayName(pdfEntry)}>
-            {getDisplayName(pdfEntry)}
+          <span className="text-sm font-medium text-sp-text truncate" title={displayName}>
+            {displayName}
           </span>
         </div>
 
@@ -69,16 +81,34 @@ export default function PdfViewer({ pdfEntry, onClose, onMinimize, onDragStart, 
       </div>
 
       {/* Main Content */}
-      <div className="flex-1 overflow-hidden relative bg-[#323639]">
-        {!pdfUrl ? (
-          <div className="absolute inset-0 flex items-center justify-center">
-            <p className="text-sp-text-secondary text-sm">Loading PDF...</p>
+      <div className="flex-1 min-h-0 overflow-hidden relative bg-[#1a1a1d]">
+        {loadError ? (
+          <div className="absolute inset-0 flex items-center justify-center p-6">
+            <div className="flex max-w-md flex-col items-center gap-3 rounded-xl border border-zinc-800 bg-zinc-900/90 p-6 text-center shadow-lg">
+              <AlertCircle className="h-6 w-6 text-red-400" />
+              <h3 className="text-sm font-semibold text-zinc-100">Could not open PDF</h3>
+              <p className="max-w-full truncate text-xs text-zinc-400">{displayName}</p>
+              <p className="text-xs leading-relaxed text-zinc-400">{loadError}</p>
+              <button
+                type="button"
+                onClick={() => setRetryKey((k) => k + 1)}
+                className="mt-1 inline-flex items-center gap-2 rounded-lg border border-zinc-700 bg-zinc-800 px-3.5 py-1.5 text-xs font-medium text-zinc-100 transition-colors hover:bg-zinc-700"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Retry
+              </button>
+            </div>
+          </div>
+        ) : !pdfUrl ? (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-zinc-400">
+            <Loader2 className="h-6 w-6 animate-spin text-zinc-300" />
+            <p className="text-xs font-medium">Loading PDF...</p>
           </div>
         ) : (
-          <iframe
-            src={pdfUrl}
-            className="w-full h-full border-0"
-            title={getDisplayName(pdfEntry)}
+          <PdfCanvasViewer
+            pdfUrl={pdfUrl}
+            fileName={displayName}
+            initialFitMode={layoutDir === 'col' ? 'page' : 'width'}
           />
         )}
       </div>
