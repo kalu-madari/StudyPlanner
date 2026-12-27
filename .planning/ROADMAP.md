@@ -82,7 +82,10 @@ Plans:
   3. User retains their reading focal point (same page and relative vertical position) across zoom changes, Fit Width/Fit Page toggles, and split/popup/window resizes.
   4. User sees the current page number synced with scroll position (clamped to `1` at top and `numPages` at bottom) and can click/type into a select-on-focus editable jump-to-page input (`3 / 42`) that jumps on `Enter` (clamped to `[1, numPages]`) and reverts on `Escape`/`blur`.
   5. Reading controls stay compact and usable down to the `300px` popup minimum width, and interacting with header buttons never triggers popup dragging (`stopPropagation()` on controls, safe viewport drag/resize bounds).
-**Plans:** TBD
+**Plans:** 2 plans (`03-01-PLAN.md`, `03-02-PLAN.md`)
+Plans:
+- [ ] `03-01-PLAN.md` — Wave 1: Pure zoom/anchor/page-sync math, `PdfToolbar.tsx`, `PdfCanvasViewer.tsx` core (zoom, fit, focal anchoring, `100ms` debounced `ResizeObserver`, `scrollbarGutter: 'stable'`), and keyboard zoom helpers in `src/utils/keyboard.ts`
+- [ ] `03-02-PLAN.md` — Wave 2: Wire keyboard zoom & Layer 1/3 `Escape` in `VideoPlayer.tsx` / `StandalonePdfViewer.tsx`, `PdfViewer.tsx` hygiene, clamped corner popup resize handle, packaged rebuild, and blocking human smoke test (incl. Assumption A1)
 **UI hint**: yes
 
 *Implementation Notes (target: 2 plans):*
@@ -115,7 +118,7 @@ Plans:
 |-------|----------------|--------|-----------|
 | 1. Offline PDF Engine & Virtualized Core | 2/2 | Complete | 2026-12-27 |
 | 2. Unified Keyboard Router & Focus-Independent Smooth Scroll | 2/2 | Complete | 2026-12-27 |
-| 3. Reading Controls Toolbar (Zoom, Fit & Page Navigation) | 0/TBD | Not started | - |
+| 3. Reading Controls Toolbar (Zoom, Fit & Page Navigation) | 0/2 | Planned | - |
 | 4. In-PDF Text Search & Packaged Windows Offline Verification | 0/TBD | Not started | - |
 
 ## Coverage Summary
