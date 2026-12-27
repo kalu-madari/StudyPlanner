@@ -15,6 +15,7 @@ import {
   MoveHorizontal,
   Plus,
   RectangleVertical,
+  Search,
 } from 'lucide-react';
 import { useLatestRef } from '../../hooks/useLatestRef';
 import { MAX_ZOOM, MIN_ZOOM, ZOOM_PRESETS } from './pdfVirtualizer';
@@ -32,11 +33,13 @@ export interface PdfToolbarProps {
   effectiveScale: number;
   fitMode: PdfFitMode;
   documentKey: string;
+  isSearchOpen: boolean;
   onZoomIn: () => void;
   onZoomOut: () => void;
   onSelectZoom: (scale: number) => void;
   onSetFitMode: (mode: 'width' | 'page') => void;
   onJumpToPage: (pageNumber: number) => void;
+  onToggleSearch: () => void;
 }
 
 const ZOOM_MATCH_EPSILON = 0.005;
@@ -48,11 +51,13 @@ const PdfToolbar = forwardRef<PdfToolbarHandle, PdfToolbarProps>(function PdfToo
     effectiveScale,
     fitMode,
     documentKey,
+    isSearchOpen,
     onZoomIn,
     onZoomOut,
     onSelectZoom,
     onSetFitMode,
     onJumpToPage,
+    onToggleSearch,
   },
   ref,
 ) {
@@ -288,7 +293,7 @@ const PdfToolbar = forwardRef<PdfToolbarHandle, PdfToolbarProps>(function PdfToo
             aria-controls={listboxId}
             aria-label="Zoom presets"
             title="Zoom presets (Ctrl+0 to reset)"
-            className="h-[24px] px-1.5 min-w-[50px] text-xs font-medium tabular-nums flex items-center justify-center gap-0.5 rounded hover:bg-sp-surface-2 text-sp-text transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="h-[24px] px-1 min-w-[44px] text-xs font-medium tabular-nums flex items-center justify-center gap-0.5 rounded hover:bg-sp-surface-2 text-sp-text transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <span>{zoomPercent}%</span>
             <ChevronDown size={11} className="shrink-0 opacity-75" />
@@ -339,7 +344,7 @@ const PdfToolbar = forwardRef<PdfToolbarHandle, PdfToolbarProps>(function PdfToo
         </button>
       </div>
 
-      {/* Right group: fit mode toggles (Phase 4 will append the 24px Search button here) */}
+      {/* Right group: fit mode toggles and search button */}
       <div className="flex items-center gap-0.5 shrink-0">
         <button
           type="button"
@@ -362,6 +367,17 @@ const PdfToolbar = forwardRef<PdfToolbarHandle, PdfToolbarProps>(function PdfToo
           className={fitButtonClass(fitMode === 'page')}
         >
           <RectangleVertical size={14} />
+        </button>
+        <button
+          type="button"
+          onClick={onToggleSearch}
+          disabled={!hasPages}
+          aria-pressed={isSearchOpen}
+          aria-label="Search PDF"
+          title="Search (Ctrl+F)"
+          className={fitButtonClass(isSearchOpen)}
+        >
+          <Search size={13} />
         </button>
       </div>
     </div>

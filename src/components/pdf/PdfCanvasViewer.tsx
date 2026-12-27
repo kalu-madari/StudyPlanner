@@ -28,6 +28,18 @@ import {
   type VirtualLayout,
 } from './pdfVirtualizer';
 import PdfToolbar, { type PdfFitMode, type PdfToolbarHandle } from './PdfToolbar';
+import PdfSearchBar from './PdfSearchBar';
+import {
+  buildRangesForPage,
+  clearSearchHighlights,
+  searchDocumentLazy,
+  startMatchIndexNearPage,
+  syncSearchHighlights,
+  type CachedPageText,
+  type PdfSearchProxyLike,
+  type SearchCancelToken,
+  type SearchMatch,
+} from './pdfSearch';
 import { PdfViewerErrorBoundary } from './PdfViewerErrorBoundary';
 
 export type { PdfFitMode };
@@ -38,11 +50,13 @@ const HORIZONTAL_PADDING = 0;
 const OVERSCAN = 2;
 const DIMENSION_BATCH_SIZE = 12;
 const RESIZE_DEBOUNCE_MS = 100;
+const SEARCH_DEBOUNCE_MS = 120;
 
 interface PdfProxyLike {
   numPages: number;
   getPage: (pageNumber: number) => Promise<{
     getViewport: (params: { scale: number }) => { width: number; height: number };
+    getTextContent: () => Promise<{ items: ReadonlyArray<unknown> }>;
   }>;
 }
 
@@ -99,6 +113,24 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
   const [fitMode, setFitModeState] = useState<PdfFitMode>(resolvedPreferredFit);
   const [manualScale, setManualScale] = useState(1);
   const [currentPage, setCurrentPage] = useState(0);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [searchFocusTick, setSearchFocusTick] = useState(0);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchMatches, setSearchMatches] = useState<SearchMatch[]>([]);
+  const [activeMatchIndex, setActiveMatchIndex] = useState(-1);
+  const [isSearching, setIsSearching] = useState(false);
+  const [isSearchTruncated, setIsSearchTruncated] = useState(false);
+
+  const ownerTokenRef = useRef<symbol>(Symbol('pdf-search'));
+  const pdfProxyRef = useRef<PdfSearchProxyLike | null>(null);
+  const pageTextCacheRef = useRef<Map<number, CachedPageText>>(new Map());
+  const searchTokenRef = useRef<SearchCancelToken>({ cancelled: false });
+  const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const appliedQueryRef = useRef('');
+  const renderedTextLayersRef = useRef<Map<number, { el: HTMLElement; scale: number }>>(new Map());
+  const pageSlotRefs = useRef<Map<number, HTMLDivElement>>(new Map());
+  const textLayerCallbacksRef = useRef<Map<number, () => void>>(new Map());
+  const pendingMatchJumpRef = useRef<SearchMatch | null>(null);
 
   const cancellationRef = useRef<{ cancelled: boolean }>({ cancelled: false });
   const lastScrollTopRef = useRef(0);
@@ -114,6 +146,13 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
   const hasUserOverriddenZoomRef = useRef(false);
   const fitModeRef = useLatestRef(fitMode);
   const resolvedPreferredFitRef = useLatestRef(resolvedPreferredFit);
+  const isSearchOpenRef = useLatestRef(isSearchOpen);
+  const searchQueryRef = useLatestRef(searchQuery);
+  const searchMatchesRef = useLatestRef(searchMatches);
+  const activeMatchIndexRef = useLatestRef(activeMatchIndex);
+  const currentPageRef = useLatestRef(currentPage);
+  const visibleRangeRef = useLatestRef(visibleRange);
+  const numPagesRef = useLatestRef(numPages);
 
   const encodedUrl = useMemo(() => toPdfFileUrl(pdfUrl), [pdfUrl]);
   const fileProp = useMemo(() => (encodedUrl ? { url: encodedUrl } : null), [encodedUrl]);
@@ -222,6 +261,7 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
 
   const handleDocumentLoadSuccess = useCallback((pdf: PdfProxyLike) => {
     const token = cancellationRef.current;
+    pdfProxyRef.current = pdf;
     const total = pdf.numPages;
     setNumPages(total);
     setLoadError(null);
@@ -276,6 +316,7 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
   }, []);
 
   const handleDocumentLoadError = useCallback((error: Error) => {
+    pdfProxyRef.current = null;
     const message = error?.message || 'Failed to load PDF document.';
     setLoadError(message);
     setIsLoaded(false);
@@ -375,16 +416,73 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
   }, [applyRangeAndPage, layout, containerSize.height]);
 
   const {
-    scrollByStep,
-    startContinuousScroll,
+    scrollByStep: rawScrollByStep,
+    startContinuousScroll: rawStartContinuousScroll,
     stopContinuousScroll,
-    pageBy,
-    scrollToTop,
-    scrollToBottom,
+    pageBy: rawPageBy,
+    scrollToTop: rawScrollToTop,
+    scrollToBottom: rawScrollToBottom,
     stopAllScrolling,
   } = usePdfScrollController(scrollContainerRef, syncVisibleRange);
 
+  const scrollByStep = useCallback(
+    (deltaPx: number) => {
+      pendingMatchJumpRef.current = null;
+      rawScrollByStep(deltaPx);
+    },
+    [rawScrollByStep],
+  );
+
+  const startContinuousScroll = useCallback(
+    (dir: -1 | 1) => {
+      pendingMatchJumpRef.current = null;
+      rawStartContinuousScroll(dir);
+    },
+    [rawStartContinuousScroll],
+  );
+
+  const pageBy = useCallback(
+    (dir: -1 | 1) => {
+      pendingMatchJumpRef.current = null;
+      rawPageBy(dir);
+    },
+    [rawPageBy],
+  );
+
+  const scrollToTop = useCallback(() => {
+    pendingMatchJumpRef.current = null;
+    rawScrollToTop();
+  }, [rawScrollToTop]);
+
+  const scrollToBottom = useCallback(() => {
+    pendingMatchJumpRef.current = null;
+    rawScrollToBottom();
+  }, [rawScrollToBottom]);
+
+  // Cancel any pending Phase B match scroll when the user manually wheels or drags the scrollbar
+  useEffect(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const handleWheel = () => {
+      pendingMatchJumpRef.current = null;
+    };
+    const handlePointerDown = (e: PointerEvent) => {
+      const rect = el.getBoundingClientRect();
+      const onVerticalScrollbar = e.clientX >= rect.left + el.clientLeft + el.clientWidth;
+      if (onVerticalScrollbar) {
+        pendingMatchJumpRef.current = null;
+      }
+    };
+    el.addEventListener('wheel', handleWheel, { passive: true });
+    el.addEventListener('pointerdown', handlePointerDown, { passive: true });
+    return () => {
+      el.removeEventListener('wheel', handleWheel);
+      el.removeEventListener('pointerdown', handlePointerDown);
+    };
+  }, []);
+
   const zoomIn = useCallback(() => {
+    pendingMatchJumpRef.current = null;
     const nextScale = stepZoomIn(effectiveScaleRef.current);
     if (fitModeRef.current === 'manual' && Math.abs(nextScale - effectiveScaleRef.current) < 1e-6) {
       return;
@@ -399,6 +497,7 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
   }, [captureCurrentAnchor, effectiveScaleRef, fitModeRef, stopAllScrolling]);
 
   const zoomOut = useCallback(() => {
+    pendingMatchJumpRef.current = null;
     const nextScale = stepZoomOut(effectiveScaleRef.current);
     if (fitModeRef.current === 'manual' && Math.abs(nextScale - effectiveScaleRef.current) < 1e-6) {
       return;
@@ -414,6 +513,7 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
 
   const setZoom = useCallback(
     (scale: number) => {
+      pendingMatchJumpRef.current = null;
       const nextScale = clampZoom(scale);
       hasUserOverriddenZoomRef.current = true;
       if (fitModeRef.current === 'manual' && Math.abs(nextScale - effectiveScaleRef.current) < 1e-6) {
@@ -431,6 +531,7 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
 
   const setFitMode = useCallback(
     (mode: 'width' | 'page') => {
+      pendingMatchJumpRef.current = null;
       hasUserOverriddenZoomRef.current = true;
       if (fitModeRef.current === mode) return;
       stopAllScrolling();
@@ -441,6 +542,7 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
   );
 
   const resetZoom = useCallback(() => {
+    pendingMatchJumpRef.current = null;
     hasUserOverriddenZoomRef.current = false;
     const nextMode = resolvedPreferredFitRef.current;
     if (fitModeRef.current === nextMode) {
@@ -455,6 +557,7 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
 
   const scrollToPage = useCallback(
     (pageNumber: number) => {
+      pendingMatchJumpRef.current = null;
       const el = scrollContainerRef.current;
       if (!el || numPages === 0 || layout.heights.length === 0 || !Number.isFinite(pageNumber)) {
         return;
@@ -483,6 +586,395 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
     },
     [effectiveScale, layout, numPages, stopAllScrolling],
   );
+
+  const cancelActiveSearch = useCallback(() => {
+    if (searchDebounceRef.current !== null) {
+      clearTimeout(searchDebounceRef.current);
+      searchDebounceRef.current = null;
+    }
+    searchTokenRef.current.cancelled = true;
+    searchTokenRef.current = { cancelled: false };
+    setIsSearching(false);
+  }, []);
+
+  const resetSearchState = useCallback(() => {
+    cancelActiveSearch();
+    pendingMatchJumpRef.current = null;
+    appliedQueryRef.current = '';
+    searchQueryRef.current = '';
+    searchMatchesRef.current = [];
+    activeMatchIndexRef.current = -1;
+    setSearchQuery('');
+    setSearchMatches([]);
+    setActiveMatchIndex(-1);
+    setIsSearchTruncated(false);
+    clearSearchHighlights(ownerTokenRef.current);
+  }, [activeMatchIndexRef, cancelActiveSearch, searchMatchesRef, searchQueryRef]);
+
+  const syncHighlightsNow = useCallback(
+    (matchesArg?: ReadonlyArray<SearchMatch>, activeIdxArg?: number): Range[] => {
+      const matches = matchesArg ?? searchMatchesRef.current;
+      const activeIdx = activeIdxArg ?? activeMatchIndexRef.current;
+      if (!isSearchOpenRef.current || matches.length === 0) {
+        clearSearchHighlights(ownerTokenRef.current);
+        return [];
+      }
+
+      const currentScale = effectiveScaleRef.current;
+      const matchesByPage = new Map<number, SearchMatch[]>();
+
+      for (const match of matches) {
+        const entry = renderedTextLayersRef.current.get(match.pageIndex);
+        if (!entry || !entry.el.isConnected || entry.scale !== currentScale) {
+          continue;
+        }
+        let list = matchesByPage.get(match.pageIndex);
+        if (!list) {
+          list = [];
+          matchesByPage.set(match.pageIndex, list);
+        }
+        list.push(match);
+      }
+
+      const allMatchRanges: Range[] = [];
+      const allActiveRanges: Range[] = [];
+
+      for (const [pageIndex, pageMatches] of matchesByPage.entries()) {
+        const entry = renderedTextLayersRef.current.get(pageIndex);
+        if (!entry || !entry.el.isConnected || entry.scale !== currentScale) {
+          continue;
+        }
+        const { matchRanges, activeRanges } = buildRangesForPage(
+          entry.el,
+          pageMatches,
+          activeIdx,
+        );
+        for (const range of matchRanges) allMatchRanges.push(range);
+        for (const range of activeRanges) allActiveRanges.push(range);
+      }
+
+      syncSearchHighlights(ownerTokenRef.current, allMatchRanges, allActiveRanges);
+      return allActiveRanges;
+    },
+    [activeMatchIndexRef, effectiveScaleRef, isSearchOpenRef, searchMatchesRef],
+  );
+
+  const scrollMatchIntoView = useCallback(
+    (_match: SearchMatch, activeRanges: Range[]): boolean => {
+      const el = scrollContainerRef.current;
+      if (!el || el.clientHeight === 0 || activeRanges.length === 0) {
+        return false;
+      }
+
+      const matchRect = activeRanges[0].getBoundingClientRect();
+      const containerRect = el.getBoundingClientRect();
+      let didScroll = false;
+
+      const bandTop = containerRect.top + 52;
+      const bandBottom = containerRect.bottom - 24;
+      if (matchRect.top < bandTop || matchRect.bottom > bandBottom) {
+        const maxScrollTop = Math.max(0, el.scrollHeight - el.clientHeight);
+        const targetTop = Math.max(
+          0,
+          Math.min(
+            maxScrollTop,
+            el.scrollTop + (matchRect.top - containerRect.top) - el.clientHeight * 0.36,
+          ),
+        );
+        el.scrollTop = targetTop;
+        lastScrollTopRef.current = targetTop;
+        didScroll = true;
+      }
+
+      if (matchRect.left < containerRect.left + 24 || matchRect.right > containerRect.right - 24) {
+        const maxScrollLeft = Math.max(0, el.scrollWidth - el.clientWidth);
+        const targetLeft = Math.max(
+          0,
+          Math.min(
+            maxScrollLeft,
+            el.scrollLeft +
+              (matchRect.left - containerRect.left) -
+              el.clientWidth * 0.5 +
+              matchRect.width * 0.5,
+          ),
+        );
+        el.scrollLeft = targetLeft;
+        didScroll = true;
+      }
+
+      if (didScroll && layoutRef.current.heights.length > 0) {
+        lastAnchorRef.current = captureScrollAnchor(
+          layoutRef.current,
+          el.scrollTop,
+          el.clientHeight,
+        );
+        syncVisibleRange();
+      }
+
+      return true;
+    },
+    [syncVisibleRange],
+  );
+
+  const jumpToMatch = useCallback(
+    (
+      match: SearchMatch,
+      matchesArg?: ReadonlyArray<SearchMatch>,
+      activeIdxArg?: number,
+    ) => {
+      const el = scrollContainerRef.current;
+      if (!el || numPagesRef.current === 0 || layoutRef.current.heights.length === 0) {
+        return;
+      }
+
+      stopAllScrolling();
+      if (restoreFrameRef.current !== null) {
+        cancelAnimationFrame(restoreFrameRef.current);
+        restoreFrameRef.current = null;
+      }
+
+      const currentScale = effectiveScaleRef.current;
+      const entry = renderedTextLayersRef.current.get(match.pageIndex);
+      if (entry && entry.el.isConnected && entry.scale === currentScale) {
+        pendingMatchJumpRef.current = null;
+        const activeRanges = syncHighlightsNow(matchesArg, activeIdxArg);
+        scrollMatchIntoView(match, activeRanges);
+        return;
+      }
+
+      // Phase A: jump to unmounted/stale virtualized page so it mounts and renders its text layer
+      pendingMatchJumpRef.current = match;
+      const maxScrollTop = Math.max(0, layoutRef.current.totalHeight - el.clientHeight);
+      const targetTop = Math.max(
+        0,
+        Math.min(maxScrollTop, layoutRef.current.topOffsets[match.pageIndex] ?? 0),
+      );
+      el.scrollTop = targetTop;
+      lastScrollTopRef.current = targetTop;
+      lastAnchorRef.current = { pageIndex: match.pageIndex, fraction: 0, anchorRatio: 0 };
+      pendingAnchorRef.current = null;
+      applyRangeAndPage(layoutRef.current, targetTop, el.clientHeight, el.scrollHeight);
+    },
+    [
+      applyRangeAndPage,
+      effectiveScaleRef,
+      numPagesRef,
+      scrollMatchIntoView,
+      stopAllScrolling,
+      syncHighlightsNow,
+    ],
+  );
+
+  const handleTextLayerRendered = useCallback(
+    (pageIndex: number) => {
+      const slotEl = pageSlotRefs.current.get(pageIndex);
+      const layerEl = slotEl?.querySelector<HTMLElement>('.react-pdf__Page__textContent');
+      if (!layerEl) return;
+
+      renderedTextLayersRef.current.set(pageIndex, {
+        el: layerEl,
+        scale: effectiveScaleRef.current,
+      });
+
+      const activeRanges = syncHighlightsNow();
+      const pending = pendingMatchJumpRef.current;
+      if (
+        pending &&
+        pending.pageIndex === pageIndex &&
+        pending.matchIndex === activeMatchIndexRef.current
+      ) {
+        pendingMatchJumpRef.current = null;
+        if (activeRanges.length > 0) {
+          scrollMatchIntoView(pending, activeRanges);
+        }
+      }
+    },
+    [activeMatchIndexRef, effectiveScaleRef, scrollMatchIntoView, syncHighlightsNow],
+  );
+  const handleTextLayerRenderedRef = useLatestRef(handleTextLayerRendered);
+
+  const getTextLayerSuccessCallback = useCallback(
+    (pageIndex: number) => {
+      let cb = textLayerCallbacksRef.current.get(pageIndex);
+      if (!cb) {
+        cb = () => {
+          handleTextLayerRenderedRef.current(pageIndex);
+        };
+        textLayerCallbacksRef.current.set(pageIndex, cb);
+      }
+      return cb;
+    },
+    [handleTextLayerRenderedRef],
+  );
+
+  const executeSearch = useCallback(
+    (rawQuery: string, autoJump: boolean) => {
+      cancelActiveSearch();
+      pendingMatchJumpRef.current = null;
+      appliedQueryRef.current = rawQuery;
+
+      if (!rawQuery.trim() || !pdfProxyRef.current) {
+        searchMatchesRef.current = [];
+        activeMatchIndexRef.current = -1;
+        setSearchMatches([]);
+        setActiveMatchIndex(-1);
+        setIsSearchTruncated(false);
+        setIsSearching(false);
+        clearSearchHighlights(ownerTokenRef.current);
+        return;
+      }
+
+      const token: SearchCancelToken = { cancelled: false };
+      searchTokenRef.current = token;
+      activeMatchIndexRef.current = -1;
+      setActiveMatchIndex(-1);
+      setIsSearching(true);
+      setIsSearchTruncated(false);
+
+      const pdf = pdfProxyRef.current;
+      void searchDocumentLazy(
+        pdf,
+        pageTextCacheRef.current,
+        rawQuery,
+        token,
+        (partialMatches, truncated) => {
+          if (token.cancelled) return;
+          searchMatchesRef.current = partialMatches;
+          setSearchMatches(partialMatches);
+          setIsSearchTruncated(truncated);
+        },
+      ).then((result) => {
+        if (result.cancelled || token.cancelled) return;
+        const startIdx =
+          result.matches.length > 0
+            ? startMatchIndexNearPage(result.matches, Math.max(1, currentPageRef.current))
+            : -1;
+        searchMatchesRef.current = result.matches;
+        activeMatchIndexRef.current = startIdx;
+        setSearchMatches(result.matches);
+        setIsSearchTruncated(result.isTruncated);
+        setIsSearching(false);
+        setActiveMatchIndex(startIdx);
+        syncHighlightsNow(result.matches, startIdx);
+        if (autoJump && startIdx >= 0) {
+          jumpToMatch(result.matches[startIdx], result.matches, startIdx);
+        }
+      });
+    },
+    [
+      activeMatchIndexRef,
+      cancelActiveSearch,
+      currentPageRef,
+      jumpToMatch,
+      searchMatchesRef,
+      syncHighlightsNow,
+    ],
+  );
+
+  const handleSearchQueryChange = useCallback(
+    (nextQuery: string) => {
+      searchQueryRef.current = nextQuery;
+      setSearchQuery(nextQuery);
+      if (searchDebounceRef.current !== null) {
+        clearTimeout(searchDebounceRef.current);
+        searchDebounceRef.current = null;
+      }
+      if (!nextQuery.trim()) {
+        executeSearch(nextQuery, false);
+        return;
+      }
+      searchDebounceRef.current = setTimeout(() => {
+        searchDebounceRef.current = null;
+        executeSearch(nextQuery, true);
+      }, SEARCH_DEBOUNCE_MS);
+    },
+    [executeSearch, searchQueryRef],
+  );
+
+  const stepMatch = useCallback(
+    (step: 1 | -1) => {
+      if (searchQueryRef.current !== appliedQueryRef.current) {
+        executeSearch(searchQueryRef.current, true);
+        return;
+      }
+      const matches = searchMatchesRef.current;
+      if (matches.length === 0) return;
+      const currentIdx = activeMatchIndexRef.current >= 0 ? activeMatchIndexRef.current : 0;
+      const nextIdx = (currentIdx + step + matches.length) % matches.length;
+      activeMatchIndexRef.current = nextIdx;
+      setActiveMatchIndex(nextIdx);
+      syncHighlightsNow(matches, nextIdx);
+      jumpToMatch(matches[nextIdx], matches, nextIdx);
+    },
+    [
+      activeMatchIndexRef,
+      executeSearch,
+      jumpToMatch,
+      searchMatchesRef,
+      searchQueryRef,
+      syncHighlightsNow,
+    ],
+  );
+
+  const handleNextMatch = useCallback(() => stepMatch(1), [stepMatch]);
+  const handlePrevMatch = useCallback(() => stepMatch(-1), [stepMatch]);
+
+  const openSearch = useCallback(() => {
+    toolbarRef.current?.closeZoomMenu();
+    toolbarRef.current?.cancelPageJump();
+    isSearchOpenRef.current = true;
+    setIsSearchOpen(true);
+    setSearchFocusTick((tick) => tick + 1);
+  }, [isSearchOpenRef]);
+
+  const closeSearch = useCallback(() => {
+    if (!isSearchOpenRef.current) return false;
+    const activeEl = document.activeElement;
+    if (
+      activeEl instanceof HTMLElement &&
+      activeEl.closest('[data-pdf-search-bar="true"]') !== null
+    ) {
+      activeEl.blur();
+    }
+    resetSearchState();
+    isSearchOpenRef.current = false;
+    setIsSearchOpen(false);
+    return true;
+  }, [isSearchOpenRef, resetSearchState]);
+
+  const checkIsSearchOpen = useCallback(() => isSearchOpenRef.current, [isSearchOpenRef]);
+
+  const toggleSearch = useCallback(() => {
+    if (isSearchOpenRef.current) {
+      closeSearch();
+    } else {
+      openSearch();
+    }
+  }, [closeSearch, isSearchOpenRef, openSearch]);
+
+  // Prune off-screen or stale-scale text layers and keep CSS highlights synced
+  useEffect(() => {
+    const { startIndex, endIndex } = visibleRangeRef.current;
+    for (const [pageIndex, entry] of Array.from(renderedTextLayersRef.current.entries())) {
+      if (
+        pageIndex < startIndex ||
+        pageIndex > endIndex ||
+        entry.scale !== effectiveScale ||
+        !entry.el.isConnected
+      ) {
+        renderedTextLayersRef.current.delete(pageIndex);
+      }
+    }
+    syncHighlightsNow();
+  }, [
+    searchMatches,
+    activeMatchIndex,
+    visibleRange,
+    effectiveScale,
+    isSearchOpen,
+    syncHighlightsNow,
+    visibleRangeRef,
+  ]);
 
   const cancelPageJump = useCallback(() => {
     return toolbarRef.current?.cancelPageJump() ?? false;
@@ -576,6 +1068,12 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
   useEffect(() => {
     cancellationRef.current.cancelled = true;
     cancellationRef.current = { cancelled: false };
+    resetSearchState();
+    isSearchOpenRef.current = false;
+    setIsSearchOpen(false);
+    pdfProxyRef.current = null;
+    pageTextCacheRef.current.clear();
+    renderedTextLayersRef.current.clear();
     if (restoreFrameRef.current !== null) {
       cancelAnimationFrame(restoreFrameRef.current);
       restoreFrameRef.current = null;
@@ -604,7 +1102,20 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
     return () => {
       cancellationRef.current.cancelled = true;
     };
-  }, [pdfUrl, retryKey, resolvedPreferredFitRef, stopAllScrolling]);
+  }, [pdfUrl, retryKey, isSearchOpenRef, resetSearchState, resolvedPreferredFitRef, stopAllScrolling]);
+
+  useEffect(() => {
+    const ownerToken = ownerTokenRef.current;
+    return () => {
+      cancelActiveSearch();
+      clearSearchHighlights(ownerToken);
+      pdfProxyRef.current = null;
+      pageTextCacheRef.current.clear();
+      renderedTextLayersRef.current.clear();
+      pageSlotRefs.current.clear();
+      textLayerCallbacksRef.current.clear();
+    };
+  }, [cancelActiveSearch]);
 
   useImperativeHandle(
     ref,
@@ -624,9 +1135,9 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
       scrollToPage,
       cancelPageJump,
       closeToolbarMenus,
-      openSearch: () => {},
-      closeSearch: () => false,
-      isSearchOpen: () => false,
+      openSearch,
+      closeSearch,
+      isSearchOpen: checkIsSearchOpen,
     }),
     [
       scrollByStep,
@@ -644,6 +1155,9 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
       scrollToPage,
       cancelPageJump,
       closeToolbarMenus,
+      openSearch,
+      closeSearch,
+      checkIsSearchOpen,
     ],
   );
 
@@ -707,18 +1221,35 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
           effectiveScale={effectiveScale}
           fitMode={fitMode}
           documentKey={`${encodedUrl}-${retryKey}`}
+          isSearchOpen={isSearchOpen}
           onZoomIn={zoomIn}
           onZoomOut={zoomOut}
           onSelectZoom={setZoom}
           onSetFitMode={setFitMode}
           onJumpToPage={scrollToPage}
+          onToggleSearch={toggleSearch}
         />
-        <div
-          ref={scrollContainerRef}
-          onScroll={syncVisibleRange}
-          className="flex-1 min-h-0 relative w-full overflow-y-auto overflow-x-auto bg-white select-text"
-          style={{ scrollBehavior: 'auto', scrollbarGutter: 'stable' }}
-        >
+        <div className="relative flex-1 min-h-0 w-full">
+          {isSearchOpen && (
+            <PdfSearchBar
+              query={searchQuery}
+              focusTick={searchFocusTick}
+              isSearching={isSearching}
+              matchCount={searchMatches.length}
+              activeMatchIndex={activeMatchIndex}
+              isTruncated={isSearchTruncated}
+              onQueryChange={handleSearchQueryChange}
+              onNextMatch={handleNextMatch}
+              onPrevMatch={handlePrevMatch}
+              onClose={closeSearch}
+            />
+          )}
+          <div
+            ref={scrollContainerRef}
+            onScroll={syncVisibleRange}
+            className="h-full w-full relative overflow-y-auto overflow-x-auto bg-white select-text"
+            style={{ scrollBehavior: 'auto', scrollbarGutter: 'stable' }}
+          >
         <Document
           key={`${encodedUrl}-${retryKey}`}
           file={fileProp}
@@ -758,6 +1289,13 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
                 return (
                   <div
                     key={pageIndex}
+                    ref={(node) => {
+                      if (node) {
+                        pageSlotRefs.current.set(pageIndex, node);
+                      } else {
+                        pageSlotRefs.current.delete(pageIndex);
+                      }
+                    }}
                     className="absolute left-0 right-0 flex justify-center select-text"
                     style={{ top: `${top}px`, height: `${height}px` }}
                   >
@@ -768,6 +1306,7 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
                         devicePixelRatio={dpr}
                         renderAnnotationLayer={false}
                         renderTextLayer={true}
+                        onRenderTextLayerSuccess={getTextLayerSuccessCallback(pageIndex)}
                         className="select-text"
                         loading={
                           <div
@@ -785,6 +1324,7 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
             </div>
           )}
         </Document>
+          </div>
         </div>
       </div>
     </PdfViewerErrorBoundary>
