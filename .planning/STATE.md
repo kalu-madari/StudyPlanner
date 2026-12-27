@@ -5,16 +5,16 @@
 See: [.planning/PROJECT.md](.planning/PROJECT.md) (updated 2026-12-27)
 
 **Core value:** Pressing Up/Down arrow keys reliably and smoothly scrolls the active PDF anywhere a PDF is open (standalone, split, or popup) without requiring focus inside the PDF pane or accidentally hijacking video volume.
-**Current focus:** Phase 2 — Unified Keyboard Router & Focus-Independent Smooth Scroll (ready to plan)
+**Current focus:** Phase 3 — Reading Controls Toolbar (Zoom, Fit & Page Navigation) (ready to plan)
 
 ## Current Position
 
-Phase: 2 of 4 (Unified Keyboard Router & Focus-Independent Smooth Scroll)
+Phase: 3 of 4 (Reading Controls Toolbar (Zoom, Fit & Page Navigation))
 Plan: 0 of TBD in current phase
 Status: Ready to plan
-Last activity: 2026-12-27 — Phase 1 executed, verified offline in packaged `Study Planner.exe`, and closed (2/2 plans complete)
+Last activity: 2026-12-27 — Phase 2 executed, approved in packaged `Study Planner.exe`, and closed (2/2 plans complete)
 
-Progress: [██░░░░░░░░] 25%
+Progress: [█████░░░░░] 50%
 
 ## Performance Metrics
 
@@ -28,7 +28,7 @@ Progress: [██░░░░░░░░] 25%
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
 | 1. Offline PDF Engine & Virtualized Core | 2/2 | - | - |
-| 2. Unified Keyboard Router & Focus-Independent Smooth Scroll | 0/TBD | - | - |
+| 2. Unified Keyboard Router & Focus-Independent Smooth Scroll | 2/2 | - | - |
 | 3. Reading Controls Toolbar (Zoom, Fit & Page Navigation) | 0/TBD | - | - |
 | 4. In-PDF Text Search & Packaged Windows Offline Verification | 0/TBD | - | - |
 
@@ -41,6 +41,8 @@ Progress: [██░░░░░░░░] 25%
 - [Init 2026-12-27] **Virtualization:** Use zero-dependency pure TS `pdfVirtualizer.ts` (prefix-sum offsets + O(log N) binary search, `±2` overscan, `devicePixelRatio <= 2`) rather than adding `@tanstack/react-virtual`.
 - [Init 2026-12-27] **Keyboard model:** Centralized view-level `document` `keydown`/`keyup` routers in `VideoPlayer.tsx` and `StandalonePdfViewer.tsx` (`useLatestRef` + `forwardRef` handles); visible PDF → arrows scroll PDF, `Shift+Arrow` adjusts volume (with unmute); no PDF or minimized popup → plain arrows adjust volume; bare `Space` unbound in standalone PDF with no `VideoPopup`.
 - [Init 2026-12-27] **Security / renderer scope:** Keep `renderAnnotationLayer={false}` in v1; use renderer-side safe `file:///` encoding (`pdfFileUrl.ts`); leave `electron/main.ts` and unrelated working-tree files completely untouched.
+- [Phase 2 2026-12-27] **Playback speed shortcuts:** `[` / `]` adjust playback speed by `±0.25x` (clamped `[0.5, 2.0]`), preserved and re-applied in `handleLoadedMetadata` across video switches.
+- [Phase 2 2026-12-27] **Minimized popup persistence:** Popup `<PdfViewer />` remains mounted with `display: none` while minimized; `PdfCanvasViewer` ignores `0x0` resize/scroll collapses and restores saved `scrollTop` on show.
 - [Init 2026-12-27] **Search highlighting:** Defer exact implementation choice (`CSS.highlights` vs query-memoized HTML-escaped `customTextRenderer` `<mark>`) to Phase 4 upfront spike; never use unescaped `innerHTML`, JSX return values, or callbacks depending on `activeMatchIndex`.
 
 ### Research & Spike Flags
@@ -52,7 +54,6 @@ Progress: [██░░░░░░░░] 25%
 
 - **Phase 3 visual polish:** Remove/reduce dark `#323639` margin space surrounding white PDF pages (top/bottom/left/right) per user smoke-test feedback.
 - **Phase 4 verification (`PDFE-07`):** Manually verify text selection + `Ctrl+C` copy on a text-based PDF (Phase 1 smoke test PDF was scanned/image-only).
-- **Phase 2 optional UX:** Consider adding `±0.25x` playback speed shortcuts (`[` / `]`) per user question during Phase 1 smoke test.
 
 ### Blockers/Concerns
 
@@ -65,6 +66,6 @@ Progress: [██░░░░░░░░] 25%
 ## Session Continuity
 
 Last session: 2026-12-27
-Stopped at: Phase 1 complete (`01-01`, `01-02`); ready for `/gsd-plan-phase 2`
+Stopped at: Phase 2 complete (`02-01`, `02-02`); ready for `/gsd-plan-phase 3`
 Resume file: None
-Next step: Run `/gsd-plan-phase 2`.
+Next step: Run `/gsd-plan-phase 3`.
