@@ -3,6 +3,7 @@ import { contextBridge, ipcRenderer } from 'electron';
 contextBridge.exposeInMainWorld('electronAPI', {
   // Dialog
   selectFolder: () => ipcRenderer.invoke('dialog:selectFolder'),
+  selectPdf: () => ipcRenderer.invoke('dialog:selectPdf'),
 
   // Courses
   addCourse: (folderPath: string) => ipcRenderer.invoke('course:add', folderPath),

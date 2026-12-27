@@ -138,3 +138,23 @@ export function getBaseName(filePath: string): string {
   const fileName = filePath.split(/[\\/]/).pop() || '';
   return fileName.replace(/\.[^/.]+$/, '');
 }
+
+/**
+ * Create a transient FileEntry for a PDF browsed outside the course folder
+ */
+export function createExternalPdfEntry(filePath: string, courseId = 0): FileEntry {
+  const fileName = filePath.split(/[\\/]/).pop() || filePath;
+  return {
+    id: -Date.now(),
+    course_id: courseId,
+    file_path: filePath,
+    relative_path: fileName,
+    file_type: 'pdf',
+    custom_title: null,
+    duration_seconds: 0,
+    watched_seconds: 0,
+    is_completed: 0,
+    parent_path: '',
+    sort_order: 0,
+  };
+}

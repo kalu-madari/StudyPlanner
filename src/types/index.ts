@@ -2,6 +2,7 @@
 
 export interface ElectronAPI {
   selectFolder: () => Promise<string | null>;
+  selectPdf: () => Promise<string | null>;
   addCourse: (folderPath: string) => Promise<{ success?: boolean; courseId?: number; structure?: any; error?: string }>;
   getAllCourses: () => Promise<Course[]>;
   getCourseStructure: (courseId: number) => Promise<FileEntry[]>;

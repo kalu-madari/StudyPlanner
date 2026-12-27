@@ -40,6 +40,14 @@ import {
   type SearchCancelToken,
   type SearchMatch,
 } from './pdfSearch';
+import {
+  loadPdfBookmarks,
+  removePdfBookmark,
+  renamePdfBookmark,
+  savePdfBookmarks,
+  togglePdfBookmark,
+  type PdfBookmark,
+} from './pdfBookmarks';
 import { PdfViewerErrorBoundary } from './PdfViewerErrorBoundary';
 
 export type { PdfFitMode };
@@ -79,6 +87,7 @@ export interface PdfCanvasViewerHandle {
   openSearch: () => void;
   closeSearch: () => boolean;
   isSearchOpen: () => boolean;
+  toggleCurrentPageBookmark: () => void;
 }
 
 export interface PdfCanvasViewerProps {
@@ -118,6 +127,7 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
   const [searchQuery, setSearchQuery] = useState('');
   const [searchMatches, setSearchMatches] = useState<SearchMatch[]>([]);
   const [activeMatchIndex, setActiveMatchIndex] = useState(-1);
+  const [bookmarks, setBookmarks] = useState<PdfBookmark[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [isSearchTruncated, setIsSearchTruncated] = useState(false);
 
@@ -156,6 +166,50 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
 
   const encodedUrl = useMemo(() => toPdfFileUrl(pdfUrl), [pdfUrl]);
   const fileProp = useMemo(() => (encodedUrl ? { url: encodedUrl } : null), [encodedUrl]);
+
+  // Load persisted bookmarks per document URL (independent of retryKey)
+  useEffect(() => {
+    setBookmarks(loadPdfBookmarks(encodedUrl));
+  }, [encodedUrl]);
+
+  const handleToggleBookmark = useCallback(
+    (page: number, label = '') => {
+      setBookmarks((prev) => {
+        const next = togglePdfBookmark(prev, page, label);
+        savePdfBookmarks(encodedUrl, next);
+        return next;
+      });
+    },
+    [encodedUrl],
+  );
+
+  const handleRemoveBookmark = useCallback(
+    (page: number) => {
+      setBookmarks((prev) => {
+        const next = removePdfBookmark(prev, page);
+        savePdfBookmarks(encodedUrl, next);
+        return next;
+      });
+    },
+    [encodedUrl],
+  );
+
+  const handleRenameBookmark = useCallback(
+    (page: number, label: string) => {
+      setBookmarks((prev) => {
+        const next = renamePdfBookmark(prev, page, label);
+        savePdfBookmarks(encodedUrl, next);
+        return next;
+      });
+    },
+    [encodedUrl],
+  );
+
+  const toggleCurrentPageBookmark = useCallback(() => {
+    const page = currentPageRef.current;
+    if (page < 1) return;
+    handleToggleBookmark(page);
+  }, [currentPageRef, handleToggleBookmark]);
 
   // Track scroll container size via debounced ResizeObserver while preserving
   // instant hidden -> visible restores (f5580f0) and immediate initial sizing.
@@ -921,6 +975,7 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
 
   const openSearch = useCallback(() => {
     toolbarRef.current?.closeZoomMenu();
+    toolbarRef.current?.closeBookmarksMenu();
     toolbarRef.current?.cancelPageJump();
     isSearchOpenRef.current = true;
     setIsSearchOpen(true);
@@ -981,7 +1036,9 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
   }, []);
 
   const closeToolbarMenus = useCallback(() => {
-    return toolbarRef.current?.closeZoomMenu() ?? false;
+    const closedZoom = toolbarRef.current?.closeZoomMenu() ?? false;
+    const closedBookmarks = toolbarRef.current?.closeBookmarksMenu() ?? false;
+    return closedZoom || closedBookmarks;
   }, []);
 
   // Track layout-driven preferred fit mode until the user explicitly overrides zoom/fit
@@ -1138,6 +1195,7 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
       openSearch,
       closeSearch,
       isSearchOpen: checkIsSearchOpen,
+      toggleCurrentPageBookmark,
     }),
     [
       scrollByStep,
@@ -1158,6 +1216,7 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
       openSearch,
       closeSearch,
       checkIsSearchOpen,
+      toggleCurrentPageBookmark,
     ],
   );
 
@@ -1222,12 +1281,16 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
           fitMode={fitMode}
           documentKey={`${encodedUrl}-${retryKey}`}
           isSearchOpen={isSearchOpen}
+          bookmarks={bookmarks}
           onZoomIn={zoomIn}
           onZoomOut={zoomOut}
           onSelectZoom={setZoom}
           onSetFitMode={setFitMode}
           onJumpToPage={scrollToPage}
           onToggleSearch={toggleSearch}
+          onToggleBookmark={handleToggleBookmark}
+          onRemoveBookmark={handleRemoveBookmark}
+          onRenameBookmark={handleRenameBookmark}
         />
         <div className="relative flex-1 min-h-0 w-full">
           {isSearchOpen && (

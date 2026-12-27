@@ -1,18 +1,19 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { useAppStore } from '../stores/appStore';
 import { useLatestRef } from '../hooks/useLatestRef';
-import { getDisplayName, getBaseName } from '../utils/helpers';
+import { getDisplayName, getBaseName, createExternalPdfEntry } from '../utils/helpers';
 import {
   isEditableTarget,
   hasBlockingModifier,
   hasNoModifiers,
+  isPrimaryAccel,
   isPrimaryOpenSearchShortcut,
   routePdfNavigationKeyDown,
   routePdfNavigationKeyUp,
   routePdfZoomAccelKeyDown,
   routePdfBareZoomKeyDown,
 } from '../utils/keyboard';
-import { AlertCircle, ArrowLeft, ChevronDown, FileText, Loader2, Maximize, Minimize, PictureInPicture, Play, RotateCcw, SplitSquareHorizontal, X } from 'lucide-react';
+import { AlertCircle, ArrowLeft, ChevronDown, FileText, FolderOpen, Loader2, Maximize, Minimize, PictureInPicture, Play, RotateCcw, SplitSquareHorizontal, X } from 'lucide-react';
 import PdfCanvasViewer, { type PdfCanvasViewerHandle } from './pdf/PdfCanvasViewer';
 import type { FileEntry } from '../types';
 
@@ -270,6 +271,13 @@ export default function StandalonePdfViewer() {
       return;
     }
 
+    // 2b. Ctrl/Cmd + D toggles bookmark on current PDF page
+    if (isPrimaryAccel(e) && !e.shiftKey && e.key.toLowerCase() === 'd') {
+      e.preventDefault();
+      pdfViewerRef.current?.toggleCurrentPageBookmark();
+      return;
+    }
+
     // 3. Escape hierarchy
     if (e.key === 'Escape') {
       e.preventDefault();
@@ -377,6 +385,18 @@ export default function StandalonePdfViewer() {
     }
   };
 
+  const handleBrowsePdf = async () => {
+    setShowPdfSelector(false);
+    try {
+      const pickedPath = await window.electronAPI.selectPdf();
+      if (!pickedPath) return;
+      pdfViewerRef.current?.stopAllScrolling();
+      openPdf(createExternalPdfEntry(pickedPath, courseId ?? 0), courseId ?? 0);
+    } catch (err) {
+      console.error('Failed to browse PDF:', err);
+    }
+  };
+
   return (
     <div className="relative w-full h-full bg-sp-bg overflow-hidden flex flex-col">
       {/* Top Bar */}
@@ -455,8 +475,8 @@ export default function StandalonePdfViewer() {
             </div>
           )}
 
-          {/* PDFs Dropdown */}
-          {folderPdfs.length > 0 && (
+          {/* PDFs Dropdown / Browse */}
+          {folderPdfs.length > 0 ? (
             <div className="relative">
               <button 
                 onClick={() => { setShowPdfSelector(!showPdfSelector); setShowLayoutMenu(false); setShowVideoSelector(false); }}
@@ -477,9 +497,24 @@ export default function StandalonePdfViewer() {
                       </button>
                     ))}
                   </div>
+                  <div className="border-t border-sp-border mt-1 pt-1">
+                    <button onClick={() => void handleBrowsePdf()}
+                      className="w-full flex items-center gap-2 px-3 py-2 text-sm text-accent-main hover:bg-sp-surface-2 transition-colors text-left">
+                      <FolderOpen size={14} className="shrink-0" />
+                      <span>Browse other PDF...</span>
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
+          ) : (
+            <button
+              onClick={() => void handleBrowsePdf()}
+              className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-sp-surface-2 hover:bg-sp-border text-sp-text transition-colors text-sm"
+            >
+              <FolderOpen size={16} />
+              Browse PDF
+            </button>
           )}
 
           <button 

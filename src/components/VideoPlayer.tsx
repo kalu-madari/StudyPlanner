@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { useAppStore } from '../stores/appStore';
 import { useLatestRef } from '../hooks/useLatestRef';
-import { formatDuration, calcProgress, getDisplayName, getBaseName } from '../utils/helpers';
+import { formatDuration, calcProgress, getDisplayName, getBaseName, createExternalPdfEntry } from '../utils/helpers';
 import {
   isEditableTarget,
   hasBlockingModifier,
@@ -17,7 +17,7 @@ import type { FileEntry, LayoutMode } from '../types';
 import {
   ArrowLeft, ArrowLeftRight, Play, Pause, Volume2, VolumeX, Maximize,
   Minimize, SkipBack, SkipForward, StepBack, StepForward, FileText, ChevronDown,
-  Layout, Columns, Rows, Square, SlidersHorizontal, X
+  Layout, Columns, Rows, Square, SlidersHorizontal, X, FolderOpen
 } from 'lucide-react';
 
 /*
@@ -552,8 +552,27 @@ export default function VideoPlayer() {
     setShowLayoutMenu(false);
   };
 
+  const handleBrowsePdf = async () => {
+    setShowPdfSelector(false);
+    setShowLayoutMenu(false);
+    try {
+      const pickedPath = await window.electronAPI.selectPdf();
+      if (!pickedPath) return;
+      const entry = createExternalPdfEntry(pickedPath, courseId ?? 0);
+      setActivePdf(entry);
+      if (layoutMode === 'none') {
+        setShowLayoutMenu(true);
+      }
+    } catch (err) {
+      console.error('Failed to browse PDF:', err);
+    }
+  };
+
   const handlePdfButtonClick = () => {
-    if (siblingPdfs.length === 0) return;
+    if (siblingPdfs.length === 0 && !activePdf) {
+      void handleBrowsePdf();
+      return;
+    }
     
     const videoBaseName = fileEntry?.file_path ? getBaseName(fileEntry.file_path) : '';
     const primaryPdf = siblingPdfs.find(pdf => getBaseName(pdf.file_path) === videoBaseName);
@@ -608,6 +627,13 @@ export default function VideoPlayer() {
 
     // 2. Ctrl/Cmd + =, +, -, 0 (and numpad variants) zoom/reset PDF even from inputs
     if (!showCompletionModal && isPdfActive && routePdfZoomAccelKeyDown(e, pdfViewerRef.current)) {
+      return;
+    }
+
+    // 2b. Ctrl/Cmd + D toggles bookmark on current PDF page
+    if (!showCompletionModal && isPdfActive && isPrimaryAccel(e) && !e.shiftKey && key === 'd') {
+      e.preventDefault();
+      pdfViewerRef.current?.toggleCurrentPageBookmark();
       return;
     }
 
@@ -884,25 +910,41 @@ export default function VideoPlayer() {
               Close PDF
             </button>
           )}
-          {showPdfButton && (
-            <button onClick={handlePdfButtonClick} className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-black/40 hover:bg-black/60 text-white transition-colors text-sm">
-              <FileText size={16} />
-              {isPdfVisible ? 'Layout' : 'PDF'}
-              {siblingPdfs.length > 1 && !isPdfVisible && <span className="ml-1 text-xs opacity-70">({siblingPdfs.length})</span>}
-            </button>
-          )}
+          <button onClick={handlePdfButtonClick} className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-black/40 hover:bg-black/60 text-white transition-colors text-sm">
+            {siblingPdfs.length === 0 && !activePdf ? (
+              <>
+                <FolderOpen size={16} />
+                Browse PDF
+              </>
+            ) : (
+              <>
+                <FileText size={16} />
+                {isPdfVisible ? 'Layout' : 'PDF'}
+                {siblingPdfs.length > 1 && !isPdfVisible && <span className="ml-1 text-xs opacity-70">({siblingPdfs.length})</span>}
+              </>
+            )}
+          </button>
 
           {/* PDF Selector Dropdown */}
           {showPdfSelector && (
             <div className="absolute right-0 top-full mt-2 bg-sp-surface border border-sp-border rounded-lg shadow-2xl py-1 min-w-[250px] z-50">
               <div className="px-3 py-2 border-b border-sp-border text-xs text-sp-text-secondary font-medium">Select PDF</div>
-              {siblingPdfs.map((pdf) => (
-                <button key={pdf.id} onClick={() => handleSelectPdfThenLayout(pdf)}
-                  className="w-full flex items-center gap-2 px-3 py-2 text-sm text-sp-text hover:bg-sp-surface-2 transition-colors text-left">
-                  <FileText size={14} className="text-red-400 shrink-0" />
-                  <span className="truncate">{getDisplayName(pdf)}</span>
+              <div className="max-h-[300px] overflow-y-auto">
+                {siblingPdfs.map((pdf) => (
+                  <button key={pdf.id} onClick={() => handleSelectPdfThenLayout(pdf)}
+                    className="w-full flex items-center gap-2 px-3 py-2 text-sm text-sp-text hover:bg-sp-surface-2 transition-colors text-left">
+                    <FileText size={14} className="text-red-400 shrink-0" />
+                    <span className="truncate">{getDisplayName(pdf)}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="border-t border-sp-border mt-1 pt-1">
+                <button onClick={() => void handleBrowsePdf()}
+                  className="w-full flex items-center gap-2 px-3 py-2 text-sm text-accent-main hover:bg-sp-surface-2 transition-colors text-left">
+                  <FolderOpen size={14} className="shrink-0" />
+                  <span>Browse other PDF...</span>
                 </button>
-              ))}
+              </div>
             </div>
           )}
 
@@ -924,15 +966,20 @@ export default function VideoPlayer() {
                   ))}
                 </div>
               ))}
-              {siblingPdfs.length > 1 && (
-                <div className="border-t border-sp-border mt-2 pt-1">
+              <div className="border-t border-sp-border mt-2 pt-1">
+                {siblingPdfs.length > 1 && (
                   <button onClick={() => { setShowLayoutMenu(false); setShowPdfSelector(true); }}
                     className="w-full flex items-center gap-2 px-3 py-2 text-sm hover:bg-sp-surface-2 transition-colors text-left text-sp-text-secondary hover:text-sp-text">
                     <FileText size={14} className="shrink-0" />
                     <span>Other PDFs ({siblingPdfs.length - 1})</span>
                   </button>
-                </div>
-              )}
+                )}
+                <button onClick={() => void handleBrowsePdf()}
+                  className="w-full flex items-center gap-2 px-3 py-2 text-sm hover:bg-sp-surface-2 transition-colors text-left text-accent-main">
+                  <FolderOpen size={14} className="shrink-0" />
+                  <span>Browse other PDF...</span>
+                </button>
+              </div>
               </div>
             )}
           </div>
