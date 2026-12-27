@@ -1,15 +1,23 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { Document, Page } from 'react-pdf';
 import { AlertCircle, FileQuestion, Loader2, RotateCcw } from 'lucide-react';
+import { useLatestRef } from '../../hooks/useLatestRef';
 import { usePdfScrollController } from '../../hooks/usePdfScrollController';
 import { PDF_DOCUMENT_OPTIONS } from './pdfWorker';
 import { toPdfFileUrl } from './pdfFileUrl';
 import {
+  clampZoom,
   computeVirtualLayout,
+  getCurrentPageNumber,
   getVisiblePageRange,
+  stepZoomIn,
+  stepZoomOut,
   type PageSize,
 } from './pdfVirtualizer';
+import PdfToolbar, { type PdfFitMode, type PdfToolbarHandle } from './PdfToolbar';
 import { PdfViewerErrorBoundary } from './PdfViewerErrorBoundary';
+
+export type { PdfFitMode };
 
 const DEFAULT_PAGE_SIZE: PageSize = { width: 612, height: 792 };
 const PAGE_GAP = 0;
@@ -32,6 +40,14 @@ export interface PdfCanvasViewerHandle {
   scrollToTop: () => void;
   scrollToBottom: () => void;
   stopAllScrolling: () => void;
+  zoomIn: () => void;
+  zoomOut: () => void;
+  setZoom: (scale: number) => void;
+  setFitMode: (mode: 'width' | 'page') => void;
+  resetZoom: () => void;
+  scrollToPage: (pageNumber: number) => void;
+  cancelPageJump: () => boolean;
+  closeToolbarMenus: () => boolean;
   openSearch: () => void;
   closeSearch: () => boolean;
   isSearchOpen: () => boolean;
@@ -40,12 +56,18 @@ export interface PdfCanvasViewerHandle {
 export interface PdfCanvasViewerProps {
   pdfUrl: string;
   fileName?: string;
+  preferredFitMode?: 'width' | 'page';
   initialFitMode?: 'width' | 'page';
 }
 
 const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
-  function PdfCanvasViewer({ pdfUrl, fileName, initialFitMode = 'width' }, ref) {
+  function PdfCanvasViewer(
+    { pdfUrl, fileName, preferredFitMode, initialFitMode },
+    ref,
+  ) {
+  const resolvedPreferredFit = preferredFitMode ?? initialFitMode ?? 'width';
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const toolbarRef = useRef<PdfToolbarHandle | null>(null);
   const [containerSize, setContainerSize] = useState<{ width: number; height: number }>({
     width: 0,
     height: 0,
@@ -60,10 +82,16 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
   const [loadError, setLoadError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
   const [isLoaded, setIsLoaded] = useState(false);
+  const [fitMode, setFitModeState] = useState<PdfFitMode>(resolvedPreferredFit);
+  const [manualScale, setManualScale] = useState(1);
+  const [currentPage, setCurrentPage] = useState(0);
 
   const cancellationRef = useRef<{ cancelled: boolean }>({ cancelled: false });
   const lastScrollTopRef = useRef(0);
   const wasHiddenRef = useRef(false);
+  const hasUserOverriddenZoomRef = useRef(false);
+  const fitModeRef = useLatestRef(fitMode);
+  const resolvedPreferredFitRef = useLatestRef(resolvedPreferredFit);
 
   const encodedUrl = useMemo(() => toPdfFileUrl(pdfUrl), [pdfUrl]);
   const fileProp = useMemo(() => (encodedUrl ? { url: encodedUrl } : null), [encodedUrl]);
@@ -176,17 +204,32 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
   }, []);
 
   const effectiveScale = useMemo(() => {
-    const availableWidth = Math.max(200, containerSize.width - HORIZONTAL_PADDING * 2);
-    const availableHeight = Math.max(200, containerSize.height - PAGE_GAP * 2);
-    const widthScale = availableWidth / Math.max(1, defaultSize.width);
-
-    if (initialFitMode === 'page') {
-      const heightScale = availableHeight / Math.max(1, defaultSize.height);
-      return Math.max(0.25, Math.min(widthScale, heightScale, 4));
+    if (containerSize.width <= 0 || containerSize.height <= 0) {
+      return fitMode === 'manual' ? clampZoom(manualScale) : 1;
+    }
+    if (fitMode === 'manual') {
+      return clampZoom(manualScale);
     }
 
-    return Math.max(0.25, Math.min(widthScale, 4));
-  }, [containerSize.width, containerSize.height, defaultSize.width, defaultSize.height, initialFitMode]);
+    const availableWidth = Math.max(1, containerSize.width - HORIZONTAL_PADDING * 2);
+    const availableHeight = Math.max(1, containerSize.height - PAGE_GAP * 2);
+    const widthScale = availableWidth / Math.max(1, defaultSize.width);
+
+    if (fitMode === 'page') {
+      const heightScale = availableHeight / Math.max(1, defaultSize.height);
+      return clampZoom(Math.min(widthScale, heightScale));
+    }
+
+    return clampZoom(widthScale);
+  }, [
+    containerSize.width,
+    containerSize.height,
+    defaultSize.width,
+    defaultSize.height,
+    fitMode,
+    manualScale,
+  ]);
+  const effectiveScaleRef = useLatestRef(effectiveScale);
 
   const layout = useMemo(() => {
     return computeVirtualLayout(pageSizes, numPages, defaultSize, effectiveScale, PAGE_GAP);
@@ -198,20 +241,28 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
       const w = pageSizes[i]?.width;
       if (w && w > maxWidth) maxWidth = w;
     }
-    return Math.round(maxWidth * effectiveScale);
+    return Math.floor(maxWidth * effectiveScale);
   }, [pageSizes, numPages, defaultSize.width, effectiveScale]);
 
   const syncVisibleRange = useCallback(() => {
     const el = scrollContainerRef.current;
     if (el && (el.clientWidth === 0 || el.clientHeight === 0)) return;
     const currentScrollTop = el ? el.scrollTop : 0;
+    const viewportHeight = el ? el.clientHeight : containerSize.height;
     if (el) {
       lastScrollTopRef.current = currentScrollTop;
     }
-    const next = getVisiblePageRange(layout, currentScrollTop, containerSize.height, OVERSCAN);
+    const next = getVisiblePageRange(layout, currentScrollTop, viewportHeight, OVERSCAN);
     setVisibleRange((prev) =>
       prev.startIndex === next.startIndex && prev.endIndex === next.endIndex ? prev : next,
     );
+    const nextPage = getCurrentPageNumber(
+      layout,
+      currentScrollTop,
+      viewportHeight,
+      el ? el.scrollHeight : undefined,
+    );
+    setCurrentPage((prev) => (prev === nextPage ? prev : nextPage));
   }, [layout, containerSize.height]);
 
   const {
@@ -224,17 +275,102 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
     stopAllScrolling,
   } = usePdfScrollController(scrollContainerRef, syncVisibleRange);
 
+  const zoomIn = useCallback(() => {
+    stopAllScrolling();
+    const nextScale = stepZoomIn(effectiveScaleRef.current);
+    hasUserOverriddenZoomRef.current = true;
+    setManualScale(nextScale);
+    setFitModeState('manual');
+  }, [effectiveScaleRef, stopAllScrolling]);
+
+  const zoomOut = useCallback(() => {
+    stopAllScrolling();
+    const nextScale = stepZoomOut(effectiveScaleRef.current);
+    hasUserOverriddenZoomRef.current = true;
+    setManualScale(nextScale);
+    setFitModeState('manual');
+  }, [effectiveScaleRef, stopAllScrolling]);
+
+  const setZoom = useCallback(
+    (scale: number) => {
+      stopAllScrolling();
+      hasUserOverriddenZoomRef.current = true;
+      setManualScale(clampZoom(scale));
+      setFitModeState('manual');
+    },
+    [stopAllScrolling],
+  );
+
+  const setFitMode = useCallback(
+    (mode: 'width' | 'page') => {
+      stopAllScrolling();
+      hasUserOverriddenZoomRef.current = true;
+      setFitModeState(mode);
+    },
+    [stopAllScrolling],
+  );
+
+  const resetZoom = useCallback(() => {
+    stopAllScrolling();
+    hasUserOverriddenZoomRef.current = false;
+    setManualScale(1);
+    setFitModeState(resolvedPreferredFitRef.current);
+  }, [resolvedPreferredFitRef, stopAllScrolling]);
+
+  const scrollToPage = useCallback(
+    (pageNumber: number) => {
+      const el = scrollContainerRef.current;
+      if (!el || numPages === 0 || layout.heights.length === 0 || !Number.isFinite(pageNumber)) {
+        return;
+      }
+      const clamped = Math.max(1, Math.min(numPages, Math.floor(pageNumber)));
+      stopAllScrolling();
+      const maxScrollTop = Math.max(0, layout.totalHeight - el.clientHeight);
+      const targetTop = Math.max(0, Math.min(maxScrollTop, layout.topOffsets[clamped - 1] ?? 0));
+      el.scrollTop = targetTop;
+      lastScrollTopRef.current = targetTop;
+      const nextRange = getVisiblePageRange(layout, targetTop, el.clientHeight, OVERSCAN);
+      setVisibleRange((prev) =>
+        prev.startIndex === nextRange.startIndex && prev.endIndex === nextRange.endIndex
+          ? prev
+          : nextRange,
+      );
+      setCurrentPage(clamped);
+    },
+    [layout, numPages, stopAllScrolling],
+  );
+
+  const cancelPageJump = useCallback(() => {
+    return toolbarRef.current?.cancelPageJump() ?? false;
+  }, []);
+
+  const closeToolbarMenus = useCallback(() => {
+    return toolbarRef.current?.closeZoomMenu() ?? false;
+  }, []);
+
+  // Track layout-driven preferred fit mode until the user explicitly overrides zoom/fit
+  useEffect(() => {
+    if (!hasUserOverriddenZoomRef.current && fitModeRef.current !== resolvedPreferredFit) {
+      stopAllScrolling();
+      setFitModeState(resolvedPreferredFit);
+    }
+  }, [resolvedPreferredFit, fitModeRef, stopAllScrolling]);
+
   // Reset per-document state and halt active scroll whenever pdfUrl or retryKey changes
   useEffect(() => {
     cancellationRef.current.cancelled = true;
     cancellationRef.current = { cancelled: false };
     stopAllScrolling();
     lastScrollTopRef.current = 0;
+    hasUserOverriddenZoomRef.current = false;
     setNumPages(0);
     setDefaultSize(DEFAULT_PAGE_SIZE);
     setPageSizes([]);
     setLoadError(null);
     setIsLoaded(false);
+    setFitModeState(resolvedPreferredFitRef.current);
+    setManualScale(1);
+    setCurrentPage(0);
     setVisibleRange({ startIndex: 0, endIndex: -1 });
     if (scrollContainerRef.current) {
       scrollContainerRef.current.scrollTop = 0;
@@ -243,7 +379,7 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
     return () => {
       cancellationRef.current.cancelled = true;
     };
-  }, [pdfUrl, retryKey, stopAllScrolling]);
+  }, [pdfUrl, retryKey, resolvedPreferredFitRef, stopAllScrolling]);
 
   useImperativeHandle(
     ref,
@@ -255,6 +391,14 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
       scrollToTop,
       scrollToBottom,
       stopAllScrolling,
+      zoomIn,
+      zoomOut,
+      setZoom,
+      setFitMode,
+      resetZoom,
+      scrollToPage,
+      cancelPageJump,
+      closeToolbarMenus,
       openSearch: () => {},
       closeSearch: () => false,
       isSearchOpen: () => false,
@@ -267,6 +411,14 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
       scrollToTop,
       scrollToBottom,
       stopAllScrolling,
+      zoomIn,
+      zoomOut,
+      setZoom,
+      setFitMode,
+      resetZoom,
+      scrollToPage,
+      cancelPageJump,
+      closeToolbarMenus,
     ],
   );
 
@@ -322,12 +474,26 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
 
   return (
     <PdfViewerErrorBoundary fileName={fileName} onRetry={handleRetry}>
-      <div
-        ref={scrollContainerRef}
-        onScroll={syncVisibleRange}
-        className="relative h-full w-full overflow-y-auto overflow-x-auto bg-white select-text"
-        style={{ scrollBehavior: 'auto' }}
-      >
+      <div className="flex h-full w-full min-h-0 min-w-0 flex-col bg-white">
+        <PdfToolbar
+          ref={toolbarRef}
+          currentPage={currentPage}
+          numPages={numPages}
+          effectiveScale={effectiveScale}
+          fitMode={fitMode}
+          documentKey={`${encodedUrl}-${retryKey}`}
+          onZoomIn={zoomIn}
+          onZoomOut={zoomOut}
+          onSelectZoom={setZoom}
+          onSetFitMode={setFitMode}
+          onJumpToPage={scrollToPage}
+        />
+        <div
+          ref={scrollContainerRef}
+          onScroll={syncVisibleRange}
+          className="flex-1 min-h-0 relative w-full overflow-y-auto overflow-x-auto bg-white select-text"
+          style={{ scrollBehavior: 'auto' }}
+        >
         <Document
           key={`${encodedUrl}-${retryKey}`}
           file={fileProp}
@@ -394,6 +560,7 @@ const PdfCanvasViewer = forwardRef<PdfCanvasViewerHandle, PdfCanvasViewerProps>(
             </div>
           )}
         </Document>
+        </div>
       </div>
     </PdfViewerErrorBoundary>
   );
