@@ -1,11 +1,26 @@
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { useAppStore } from '../stores/appStore';
-import { getDisplayName } from '../utils/helpers';
+import { useLatestRef } from '../hooks/useLatestRef';
+import { getDisplayName, getBaseName } from '../utils/helpers';
+import {
+  isEditableTarget,
+  hasBlockingModifier,
+  hasNoModifiers,
+  isPrimaryOpenSearchShortcut,
+  routePdfNavigationKeyDown,
+  routePdfNavigationKeyUp,
+} from '../utils/keyboard';
 import { AlertCircle, ArrowLeft, ChevronDown, FileText, Loader2, Maximize, Minimize, PictureInPicture, Play, RotateCcw, SplitSquareHorizontal, X } from 'lucide-react';
-import PdfCanvasViewer from './pdf/PdfCanvasViewer';
+import PdfCanvasViewer, { type PdfCanvasViewerHandle } from './pdf/PdfCanvasViewer';
 import type { FileEntry } from '../types';
 
-const VideoPopup = ({ video, onClose }: { video: FileEntry, onClose: () => void }) => {
+export interface VideoPopupHandle {
+  togglePlay: () => void;
+  skip: (seconds: number) => void;
+}
+
+const VideoPopup = forwardRef<VideoPopupHandle, { video: FileEntry; onClose: () => void }>(
+  function VideoPopup({ video, onClose }, ref) {
   const [pos, setPos] = useState({ x: 20, y: 80 });
   const [size, setSize] = useState({ w: 400, h: 250 });
   const [url, setUrl] = useState('');
@@ -18,8 +33,17 @@ const VideoPopup = ({ video, onClose }: { video: FileEntry, onClose: () => void 
   const progressRef = useRef<HTMLDivElement>(null);
   
   useEffect(() => {
-    window.electronAPI.getVideoUrl(video.file_path).then(setUrl);
-  }, [video]);
+    let cancelled = false;
+    setUrl('');
+    window.electronAPI.getVideoUrl(video.file_path).then((resolved) => {
+      if (!cancelled) setUrl(resolved);
+    }).catch((err) => {
+      if (!cancelled) console.error('Failed to load popup video URL:', err);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [video.file_path]);
 
   const isDragging = useRef(false);
   const dragOffset = useRef({ x: 0, y: 0 });
@@ -66,13 +90,20 @@ const VideoPopup = ({ video, onClose }: { video: FileEntry, onClose: () => void 
   };
 
   const skip = (seconds: number) => {
-    if (!videoRef.current) return;
-    videoRef.current.currentTime += seconds;
+    const videoEl = videoRef.current;
+    if (!videoEl) return;
+    const target = videoEl.currentTime + seconds;
+    const dur = videoEl.duration;
+    videoEl.currentTime = Number.isFinite(dur) && dur > 0
+      ? Math.max(0, Math.min(dur, target))
+      : Math.max(0, target);
   };
+
+  useImperativeHandle(ref, () => ({ togglePlay, skip }), []);
 
   const handleTimeUpdate = () => {
     if (!videoRef.current) return;
-    if (videoRef.current.duration) {
+    if (Number.isFinite(videoRef.current.duration) && videoRef.current.duration > 0) {
       setProgress((videoRef.current.currentTime / videoRef.current.duration) * 100);
     }
   };
@@ -80,25 +111,12 @@ const VideoPopup = ({ video, onClose }: { video: FileEntry, onClose: () => void 
   const handleProgressClick = (e: React.MouseEvent<HTMLDivElement>) => {
     e.stopPropagation();
     if (!progressRef.current || !videoRef.current) return;
+    const dur = videoRef.current.duration;
+    if (!Number.isFinite(dur) || dur <= 0) return;
     const rect = progressRef.current.getBoundingClientRect();
     const clickPos = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-    videoRef.current.currentTime = clickPos * videoRef.current.duration;
+    videoRef.current.currentTime = clickPos * dur;
   };
-
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-      switch (e.key.toLowerCase()) {
-        case ' ': case 'k': e.preventDefault(); togglePlay(); break;
-        case 'j': skip(-10); break;
-        case 'l': skip(10); break;
-        case 'h': skip(-30); break;
-        case ';': skip(30); break;
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
 
   if (!url) return null;
 
@@ -147,7 +165,8 @@ const VideoPopup = ({ video, onClose }: { video: FileEntry, onClose: () => void 
       />
     </div>
   );
-};
+  },
+);
 
 export default function StandalonePdfViewer() {
   const { pdfPlayer, closePdf, courseFiles, openVideo, openPdf } = useAppStore();
@@ -166,6 +185,20 @@ export default function StandalonePdfViewer() {
 
   // Use a ref for the dropdowns to click outside
   const menuRef = useRef<HTMLDivElement>(null);
+  const pdfViewerRef = useRef<PdfCanvasViewerHandle | null>(null);
+  const videoPopupRef = useRef<VideoPopupHandle | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    window.electronAPI.isFullscreen().then((fs) => {
+      if (!cancelled) setIsFullscreen(fs);
+    }).catch((err) => {
+      if (!cancelled) console.error('Failed to read fullscreen state:', err);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -219,21 +252,92 @@ export default function StandalonePdfViewer() {
     setIsFullscreen(result);
   };
 
-  const handleKeyDown = useCallback((e: KeyboardEvent) => {
-    switch (e.key) {
-      case 'f': case 'F':
-        handleToggleFullscreen();
-        break;
-      case 'Escape':
-        closePdf();
-        break;
+  // Centralized document keyboard router (useLatestRef prevents stale closures & churn)
+  const handleDocumentKeyDown = (e: KeyboardEvent) => {
+    if (!fileEntry) return;
+
+    // 1. Ctrl+F / Cmd+F opens PDF search stub (even from inputs; never toggles fullscreen)
+    if (isPrimaryOpenSearchShortcut(e)) {
+      e.preventDefault();
+      pdfViewerRef.current?.openSearch();
+      return;
     }
-  }, [closePdf]);
+
+    // 2. Escape hierarchy
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      if (pdfViewerRef.current?.closeSearch()) {
+        // Search bar closed
+      } else if (showVideoSelector || showPdfSelector || showLayoutMenu) {
+        setShowVideoSelector(false);
+        setShowPdfSelector(false);
+        setShowLayoutMenu(false);
+      } else if (popupVideo) {
+        setPopupVideo(null);
+      } else {
+        pdfViewerRef.current?.stopAllScrolling();
+        closePdf();
+      }
+      return;
+    }
+
+    // 3. Block single-key shortcuts inside editable targets
+    if (isEditableTarget(e.target)) return;
+
+    // 4. Block Ctrl/Meta/Alt chords from falling through to bare shortcuts
+    if (hasBlockingModifier(e)) return;
+
+    // 5. PDF navigation keys (ArrowUp/ArrowDown/PageUp/PageDown/Home/End)
+    if (routePdfNavigationKeyDown(e, pdfViewerRef.current)) return;
+
+    // 6. Bare 'f' toggles fullscreen
+    if (hasNoModifiers(e) && e.key.toLowerCase() === 'f') {
+      e.preventDefault();
+      void handleToggleFullscreen();
+      return;
+    }
+
+    // 7. Route playback keys ONLY when VideoPopup is mounted (bare Space unbound otherwise)
+    if (popupVideo && !e.shiftKey) {
+      switch (e.key.toLowerCase()) {
+        case ' ':
+        case 'k':
+          e.preventDefault();
+          videoPopupRef.current?.togglePlay();
+          break;
+        case 'j':
+          videoPopupRef.current?.skip(-10);
+          break;
+        case 'l':
+          videoPopupRef.current?.skip(10);
+          break;
+        case 'h':
+          videoPopupRef.current?.skip(-30);
+          break;
+        case ';':
+          videoPopupRef.current?.skip(30);
+          break;
+      }
+    }
+  };
+
+  const handleDocumentKeyUp = (e: KeyboardEvent) => {
+    routePdfNavigationKeyUp(e, pdfViewerRef.current);
+  };
+
+  const keyDownHandlerRef = useLatestRef(handleDocumentKeyDown);
+  const keyUpHandlerRef = useLatestRef(handleDocumentKeyUp);
 
   useEffect(() => {
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [handleKeyDown]);
+    const onKeyDown = (e: KeyboardEvent) => keyDownHandlerRef.current(e);
+    const onKeyUp = (e: KeyboardEvent) => keyUpHandlerRef.current(e);
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('keyup', onKeyUp);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('keyup', onKeyUp);
+    };
+  }, []);
 
   if (!fileEntry) return null;
 
@@ -241,16 +345,13 @@ export default function StandalonePdfViewer() {
   const folderVideos = courseFilesList.filter(f => f.file_type === 'video' && f.parent_path === fileEntry.parent_path);
   const folderPdfs = courseFilesList.filter(f => f.file_type === 'pdf' && f.parent_path === fileEntry.parent_path && f.id !== fileEntry.id);
 
-  const getBaseName = (pathStr: string) => {
-    const parts = pathStr.split(/[\\/]/);
-    return parts[parts.length - 1].replace(/\.[^/.]+$/, '');
-  };
   const pdfBaseName = getBaseName(fileEntry.file_path);
   const associatedVideo = folderVideos.find(v => getBaseName(v.file_path) === pdfBaseName);
 
   const handleOpenVideoSplit = (video: FileEntry, layout: 'custom' | 'popup') => {
     if (layout === 'custom') {
       if (courseId) {
+        pdfViewerRef.current?.stopAllScrolling();
         openVideo(video, courseId, fileEntry, 'custom', false);
       }
     } else {
@@ -264,7 +365,7 @@ export default function StandalonePdfViewer() {
       {/* Top Bar */}
       <div className="flex-none flex items-center justify-between p-3 bg-sp-surface border-b border-sp-border z-10">
         <button 
-          onClick={closePdf} 
+          onClick={() => { pdfViewerRef.current?.stopAllScrolling(); closePdf(); }} 
           className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-sp-surface-2 hover:bg-sp-border text-sp-text transition-colors text-sm titlebar-no-drag"
         >
           <ArrowLeft size={18} />
@@ -352,7 +453,7 @@ export default function StandalonePdfViewer() {
                   <div className="px-3 py-2 border-b border-sp-border text-xs text-sp-text-secondary font-medium">Other Folder PDFs</div>
                   <div className="max-h-[300px] overflow-y-auto">
                     {folderPdfs.map((pdf) => (
-                      <button key={pdf.id} onClick={() => { if (courseId) openPdf(pdf, courseId); }}
+                      <button key={pdf.id} onClick={() => { pdfViewerRef.current?.stopAllScrolling(); setShowPdfSelector(false); if (courseId) openPdf(pdf, courseId); }}
                         className="w-full flex items-center gap-2 px-3 py-2 text-sm text-sp-text hover:bg-sp-surface-2 transition-colors text-left">
                         <FileText size={14} className="text-red-400 shrink-0" />
                         <span className="truncate">{getDisplayName(pdf)}</span>
@@ -399,12 +500,13 @@ export default function StandalonePdfViewer() {
           </div>
         ) : (
           <PdfCanvasViewer
+            ref={pdfViewerRef}
             pdfUrl={pdfUrl}
             fileName={getDisplayName(fileEntry)}
             initialFitMode="width"
           />
         )}
-        {popupVideo && <VideoPopup video={popupVideo} onClose={() => setPopupVideo(null)} />}
+        {popupVideo && <VideoPopup ref={videoPopupRef} video={popupVideo} onClose={() => setPopupVideo(null)} />}
       </div>
     </div>
   );

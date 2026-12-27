@@ -65,6 +65,12 @@ interface AppState {
   goBack: () => void;
 }
 
+async function ensureFullscreen(): Promise<void> {
+  if (!(await window.electronAPI.isFullscreen())) {
+    await window.electronAPI.toggleFullscreen();
+  }
+}
+
 export const useAppStore = create<AppState>((set, get) => ({
   // Navigation
   currentView: 'dashboard',
@@ -72,7 +78,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     const current = get().currentView;
     set((state) => ({
       currentView: view,
-      viewHistory: [...state.viewHistory, current],
+      viewHistory: current === view ? state.viewHistory : [...state.viewHistory, current],
       sidebarVisible: view !== 'video-player' && view !== 'pdf-viewer',
     }));
   },
@@ -190,8 +196,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({
       videoPlayer: { fileEntry, courseId, siblingPdfs, initialPdf, initialLayout, initialVideoFirst },
     });
+    await ensureFullscreen();
     get().setView('video-player');
-    await window.electronAPI.toggleFullscreen();
   },
 
   closeVideo: async () => {
@@ -230,8 +236,8 @@ export const useAppStore = create<AppState>((set, get) => ({
       pdfPlayer: { fileEntry, courseId },
       sidebarVisible: false,
     });
+    await ensureFullscreen();
     get().setView('pdf-viewer');
-    await window.electronAPI.toggleFullscreen();
   },
 
   closePdf: async () => {
@@ -330,15 +336,24 @@ export const useAppStore = create<AppState>((set, get) => ({
   // History
   viewHistory: [],
   goBack: () => {
-    const history = get().viewHistory;
-    if (history.length > 0) {
-      const previousView = history[history.length - 1];
+    const state = get();
+    const history = [...state.viewHistory];
+    while (history.length > 0) {
+      const candidate = history.pop()!;
+      if (candidate === 'video-player' && !state.videoPlayer) continue;
+      if (candidate === 'pdf-viewer' && !state.pdfPlayer) continue;
       set({
-        currentView: previousView,
-        viewHistory: history.slice(0, -1),
-        sidebarVisible: previousView !== 'video-player' && previousView !== 'pdf-viewer',
+        currentView: candidate,
+        viewHistory: history,
+        sidebarVisible: candidate !== 'video-player' && candidate !== 'pdf-viewer',
       });
+      return;
     }
+    set({
+      currentView: state.selectedCourseId ? 'course-detail' : 'dashboard',
+      viewHistory: [],
+      sidebarVisible: true,
+    });
   },
 }));
 
