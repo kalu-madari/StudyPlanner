@@ -66,6 +66,7 @@ const PdfViewer = forwardRef<PdfCanvasViewerHandle, PdfViewerProps>(
         <div className="flex items-center gap-1 shrink-0" onMouseDown={e => e.stopPropagation()}>
           {onMinimize && (
             <button 
+              type="button"
               onClick={onMinimize}
               className="p-1.5 rounded hover:bg-sp-surface-2 text-sp-text-secondary transition-colors"
               title="Minimize"
@@ -74,6 +75,7 @@ const PdfViewer = forwardRef<PdfCanvasViewerHandle, PdfViewerProps>(
             </button>
           )}
           <button 
+            type="button"
             onClick={onClose}
             className="p-1.5 rounded hover:bg-sp-danger hover:text-white text-sp-text-secondary transition-colors"
             title="Close"
@@ -112,7 +114,7 @@ const PdfViewer = forwardRef<PdfCanvasViewerHandle, PdfViewerProps>(
             ref={ref}
             pdfUrl={pdfUrl}
             fileName={displayName}
-            initialFitMode={layoutDir === 'col' ? 'page' : 'width'}
+            preferredFitMode={layoutDir === 'col' ? 'page' : 'width'}
           />
         )}
       </div>

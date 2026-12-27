@@ -9,6 +9,8 @@ import {
   isPrimaryOpenSearchShortcut,
   routePdfNavigationKeyDown,
   routePdfNavigationKeyUp,
+  routePdfZoomAccelKeyDown,
+  routePdfBareZoomKeyDown,
 } from '../utils/keyboard';
 import { AlertCircle, ArrowLeft, ChevronDown, FileText, Loader2, Maximize, Minimize, PictureInPicture, Play, RotateCcw, SplitSquareHorizontal, X } from 'lucide-react';
 import PdfCanvasViewer, { type PdfCanvasViewerHandle } from './pdf/PdfCanvasViewer';
@@ -263,41 +265,56 @@ export default function StandalonePdfViewer() {
       return;
     }
 
-    // 2. Escape hierarchy
+    // 2. Ctrl/Cmd + =, +, -, 0 (and numpad variants) zoom/reset PDF even from inputs
+    if (routePdfZoomAccelKeyDown(e, pdfViewerRef.current)) {
+      return;
+    }
+
+    // 3. Escape hierarchy
     if (e.key === 'Escape') {
       e.preventDefault();
-      if (pdfViewerRef.current?.closeSearch()) {
-        // Search bar closed
-      } else if (showVideoSelector || showPdfSelector || showLayoutMenu) {
-        setShowVideoSelector(false);
-        setShowPdfSelector(false);
-        setShowLayoutMenu(false);
-      } else if (popupVideo) {
-        setPopupVideo(null);
+      if (pdfViewerRef.current?.cancelPageJump()) {
+        // Layer 1: Jump-to-page edit cancelled
+      } else if (pdfViewerRef.current?.closeSearch()) {
+        // Layer 2: Search bar closed
       } else {
-        pdfViewerRef.current?.stopAllScrolling();
-        closePdf();
+        const hadHostMenu = showVideoSelector || showPdfSelector || showLayoutMenu;
+        const closedToolbarMenu = pdfViewerRef.current?.closeToolbarMenus() ?? false;
+        if (hadHostMenu || closedToolbarMenu) {
+          // Layer 3: Dismiss host dropdowns and toolbar zoom popover together
+          setShowVideoSelector(false);
+          setShowPdfSelector(false);
+          setShowLayoutMenu(false);
+        } else if (popupVideo) {
+          setPopupVideo(null);
+        } else {
+          pdfViewerRef.current?.stopAllScrolling();
+          closePdf();
+        }
       }
       return;
     }
 
-    // 3. Block single-key shortcuts inside editable targets
+    // 4. Block single-key shortcuts inside editable targets
     if (isEditableTarget(e.target)) return;
 
-    // 4. Block Ctrl/Meta/Alt chords from falling through to bare shortcuts
+    // 5. Block Ctrl/Meta/Alt chords from falling through to bare shortcuts
     if (hasBlockingModifier(e)) return;
 
-    // 5. PDF navigation keys (ArrowUp/ArrowDown/PageUp/PageDown/Home/End)
+    // 6. Bare zoom keys (+, =, - and numpad variants)
+    if (routePdfBareZoomKeyDown(e, pdfViewerRef.current)) return;
+
+    // 7. PDF navigation keys (ArrowUp/ArrowDown/PageUp/PageDown/Home/End)
     if (routePdfNavigationKeyDown(e, pdfViewerRef.current)) return;
 
-    // 6. Bare 'f' toggles fullscreen
+    // 8. Bare 'f' toggles fullscreen
     if (hasNoModifiers(e) && e.key.toLowerCase() === 'f') {
       e.preventDefault();
       void handleToggleFullscreen();
       return;
     }
 
-    // 7. Route playback keys ONLY when VideoPopup is mounted (bare Space unbound otherwise)
+    // 9. Route playback keys ONLY when VideoPopup is mounted (bare Space unbound otherwise)
     if (popupVideo && !e.shiftKey) {
       switch (e.key.toLowerCase()) {
         case ' ':
@@ -503,7 +520,7 @@ export default function StandalonePdfViewer() {
             ref={pdfViewerRef}
             pdfUrl={pdfUrl}
             fileName={getDisplayName(fileEntry)}
-            initialFitMode="width"
+            preferredFitMode="width"
           />
         )}
         {popupVideo && <VideoPopup ref={videoPopupRef} video={popupVideo} onClose={() => setPopupVideo(null)} />}
