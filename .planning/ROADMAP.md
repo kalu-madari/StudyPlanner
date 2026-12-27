@@ -60,7 +60,10 @@ Replace Chromium's isolated `<iframe src="file:///...">` PDF viewer across stand
   3. When a visible PDF is open (split or non-minimized popup), plain `ArrowUp`/`ArrowDown` scroll the PDF while `Shift+ArrowUp`/`Shift+ArrowDown` adjust video volume (unmuting when raising above `0`); when no PDF is open or the popup PDF is minimized, plain `ArrowUp`/`ArrowDown` adjust video volume (and minimized popup shows the real PDF title instead of `'PDF Document'`).
   4. Typing in editable inputs (`<input>`, `<textarea>`, `<select>`, `[contenteditable]`, range sliders) never triggers single-key video or PDF shortcuts (fixing `VideoPopup`'s unguarded `window` listener), bare `Space` remains unbound in standalone PDF with no `VideoPopup`, `Ctrl+F` stops toggling fullscreen (invoking the search trigger stub wired in Phase 4), and single-key shortcuts always execute against fresh state without stale closures or `.pdf-viewer-container` focus traps.
   5. Switching between `StandalonePdfViewer` and `VideoPlayer` split view preserves fullscreen state instead of exiting fullscreen, switching videos cleanly resets companion PDF state while preserving `saveProgress` integrity, and Back navigation never lands on a blank player screen.
-**Plans:** 2/2 complete (`01-01-PLAN.md`, `01-02-PLAN.md`)
+**Plans:** 2 plans
+Plans:
+- [ ] `02-01-PLAN.md` — Wave 1: `usePdfScrollController`, `useLatestRef`, `src/utils/keyboard.ts`, `getBaseName`, and `forwardRef<PdfCanvasViewerHandle>` through `PdfCanvasViewer` and `PdfViewer`
+- [ ] `02-02-PLAN.md` — Wave 2: Centralized `document` `keydown`/`keyup` routers in `VideoPlayer.tsx` and `StandalonePdfViewer.tsx`, `[` / `]` speed shortcuts, video-switch/save fixes, `appStore.ts` fullscreen/history safety, packaged rebuild, and human smoke test
 **UI hint**: yes
 
 *Implementation Notes (target: 2–3 plans):*
