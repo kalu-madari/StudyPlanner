@@ -112,3 +112,12 @@ video::-webkit-media-controls {
 :root.text-theme-amber { --color-accent-text: #f59e0b; --color-accent-foreground: #f59e0b; }
 :root.text-theme-white { --color-accent-text: #ffffff; --color-accent-foreground: #ffffff; }
 :root.text-theme-black { --color-accent-text: #000000; --color-accent-foreground: #000000; }
+
+/* In-PDF search custom highlights (omit color so text layer stays transparent) */
+::highlight(pdf-search-match) {
+  background-color: rgba(250, 204, 21, 0.38);
+}
+
+::highlight(pdf-search-active) {
+  background-color: rgba(249, 115, 22, 0.58);
+}
