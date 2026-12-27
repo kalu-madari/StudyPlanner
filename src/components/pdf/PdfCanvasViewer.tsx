@@ -39,7 +39,10 @@ export default function PdfCanvasViewer({
     width: 0,
     height: 0,
   });
-  const [scrollTop, setScrollTop] = useState(0);
+  const [visibleRange, setVisibleRange] = useState<{ startIndex: number; endIndex: number }>({
+    startIndex: 0,
+    endIndex: -1,
+  });
   const [numPages, setNumPages] = useState(0);
   const [defaultSize, setDefaultSize] = useState<PageSize>(DEFAULT_PAGE_SIZE);
   const [pageSizes, setPageSizes] = useState<Array<PageSize | undefined>>([]);
@@ -49,9 +52,8 @@ export default function PdfCanvasViewer({
 
   const cancellationRef = useRef<{ cancelled: boolean }>({ cancelled: false });
 
-  const fileProp = useMemo(() => {
-    return { url: toPdfFileUrl(pdfUrl) };
-  }, [pdfUrl]);
+  const encodedUrl = useMemo(() => toPdfFileUrl(pdfUrl), [pdfUrl]);
+  const fileProp = useMemo(() => (encodedUrl ? { url: encodedUrl } : null), [encodedUrl]);
 
   // Reset per-document state whenever pdfUrl or retryKey changes
   useEffect(() => {
@@ -62,7 +64,7 @@ export default function PdfCanvasViewer({
     setPageSizes([]);
     setLoadError(null);
     setIsLoaded(false);
-    setScrollTop(0);
+    setVisibleRange({ startIndex: 0, endIndex: -1 });
     if (scrollContainerRef.current) {
       scrollContainerRef.current.scrollTop = 0;
     }
@@ -78,22 +80,17 @@ export default function PdfCanvasViewer({
     if (!el) return;
 
     const updateSize = () => {
-      setContainerSize({
-        width: el.clientWidth,
-        height: el.clientHeight,
-      });
+      setContainerSize((prev) =>
+        prev.width === el.clientWidth && prev.height === el.clientHeight
+          ? prev
+          : { width: el.clientWidth, height: el.clientHeight },
+      );
     };
 
     updateSize();
     const observer = new ResizeObserver(updateSize);
     observer.observe(el);
     return () => observer.disconnect();
-  }, []);
-
-  const handleScroll = useCallback(() => {
-    const el = scrollContainerRef.current;
-    if (!el) return;
-    setScrollTop(el.scrollTop);
   }, []);
 
   const handleDocumentLoadSuccess = useCallback((pdf: PdfProxyLike) => {
@@ -178,21 +175,45 @@ export default function PdfCanvasViewer({
     return computeVirtualLayout(pageSizes, numPages, defaultSize, effectiveScale, PAGE_GAP);
   }, [pageSizes, numPages, defaultSize, effectiveScale]);
 
-  const visibleRange = useMemo(() => {
-    return getVisiblePageRange(layout, scrollTop, containerSize.height, OVERSCAN);
-  }, [layout, scrollTop, containerSize.height]);
+  const maxScaledPageWidth = useMemo(() => {
+    let maxWidth = defaultSize.width;
+    for (let i = 0; i < numPages; i++) {
+      const w = pageSizes[i]?.width;
+      if (w && w > maxWidth) maxWidth = w;
+    }
+    return Math.round(maxWidth * effectiveScale);
+  }, [pageSizes, numPages, defaultSize.width, effectiveScale]);
+
+  const syncVisibleRange = useCallback(() => {
+    const el = scrollContainerRef.current;
+    const currentScrollTop = el ? el.scrollTop : 0;
+    const next = getVisiblePageRange(layout, currentScrollTop, containerSize.height, OVERSCAN);
+    setVisibleRange((prev) =>
+      prev.startIndex === next.startIndex && prev.endIndex === next.endIndex ? prev : next,
+    );
+  }, [layout, containerSize.height]);
+
+  useEffect(() => {
+    syncVisibleRange();
+  }, [syncVisibleRange]);
 
   const dpr = useMemo(() => {
     return Math.min(window.devicePixelRatio || 1, 2);
   }, []);
 
   const visiblePageIndices = useMemo(() => {
+    if (containerSize.width <= 0) return [];
     const indices: number[] = [];
     for (let i = visibleRange.startIndex; i <= visibleRange.endIndex; i++) {
       indices.push(i);
     }
     return indices;
-  }, [visibleRange.startIndex, visibleRange.endIndex]);
+  }, [containerSize.width, visibleRange.startIndex, visibleRange.endIndex]);
+
+  const innerMinWidth = Math.max(
+    containerSize.width,
+    maxScaledPageWidth + HORIZONTAL_PADDING * 2,
+  );
 
   const renderLoading = (
     <div className="flex h-full min-h-[240px] w-full flex-col items-center justify-center gap-3 text-zinc-400">
@@ -226,12 +247,12 @@ export default function PdfCanvasViewer({
     <PdfViewerErrorBoundary fileName={fileName} onRetry={handleRetry}>
       <div
         ref={scrollContainerRef}
-        onScroll={handleScroll}
+        onScroll={syncVisibleRange}
         className="relative h-full w-full overflow-y-auto overflow-x-auto bg-[#1a1a1d] select-text"
         style={{ scrollBehavior: 'auto' }}
       >
         <Document
-          key={`${pdfUrl}-${retryKey}`}
+          key={`${encodedUrl}-${retryKey}`}
           file={fileProp}
           options={PDF_DOCUMENT_OPTIONS}
           onLoadSuccess={handleDocumentLoadSuccess}
@@ -253,12 +274,19 @@ export default function PdfCanvasViewer({
             </div>
           ) : (
             <div
-              className="relative mx-auto w-full"
-              style={{ height: `${layout.totalHeight}px` }}
+              className="relative mx-auto"
+              style={{
+                height: `${layout.totalHeight}px`,
+                width: '100%',
+                minWidth: innerMinWidth > 0 ? `${innerMinWidth}px` : undefined,
+              }}
             >
               {visiblePageIndices.map((pageIndex) => {
                 const top = layout.topOffsets[pageIndex];
                 const height = layout.heights[pageIndex];
+                const pageWidth = Math.round(
+                  (pageSizes[pageIndex] ?? defaultSize).width * effectiveScale,
+                );
                 return (
                   <div
                     key={pageIndex}
@@ -276,7 +304,7 @@ export default function PdfCanvasViewer({
                         loading={
                           <div
                             className="flex items-center justify-center bg-zinc-200/90 text-xs text-zinc-500"
-                            style={{ height: `${height}px`, width: `${Math.round((pageSizes[pageIndex] ?? defaultSize).width * effectiveScale)}px` }}
+                            style={{ height: `${height}px`, width: `${pageWidth}px` }}
                           >
                             Page {pageIndex + 1}
                           </div>

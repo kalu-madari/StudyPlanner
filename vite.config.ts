@@ -14,11 +14,15 @@ function copyPdfjsAssetsPlugin(): Plugin {
     name: 'copy-pdfjs-assets',
     configureServer(server) {
       for (const dir of assetDirs) {
-        const srcDir = path.join(pdfjsDir, dir)
+        const srcDir = path.resolve(pdfjsDir, dir)
         server.middlewares.use(`/${dir}`, (req, res, next) => {
           const reqPath = (req.url || '/').split('?')[0].replace(/^\/+/, '')
-          const filePath = path.join(srcDir, reqPath)
-          if (fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
+          const filePath = path.resolve(srcDir, reqPath)
+          if (
+            filePath.startsWith(srcDir + path.sep) &&
+            fs.existsSync(filePath) &&
+            fs.statSync(filePath).isFile()
+          ) {
             fs.createReadStream(filePath).pipe(res)
             return
           }

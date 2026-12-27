@@ -1,5 +1,8 @@
 export function toPdfFileUrl(rawPathOrUrl: string): string {
-  const normalized = rawPathOrUrl
+  const trimmed = rawPathOrUrl.trim();
+  if (!trimmed) return '';
+
+  const normalized = trimmed
     .replace(/^file:\/\/\//i, '')
     .replace(/\\/g, '/');
 
